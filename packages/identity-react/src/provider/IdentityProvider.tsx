@@ -5,6 +5,7 @@ import type { User, PlatformUser, Organization, MeResponse, OrgAuthPolicy, Membe
 } from '@wegooli/identity-types';
 import { IdentityContext, IdentityContextValue } from '../context/IdentityContext';
 import { bffClient, clearAccessToken, configureBffClient, readAccessToken, readSignInUrl } from '../api/bff-client';
+import { isSessionEnded, INITIAL_ME_RETRY_DELAYS_MS } from '../api/me-failure';
 import { handleOAuthCallback } from '../api/oauth-callback';
 import { consumeAccessTokenFragment } from '../api/fragment-token';
 
@@ -71,7 +72,21 @@ function IdentityProviderInner({
     // without a full page reload.
     let cancelled = false;
 
-    const refreshMe = (markLoaded: boolean) => {
+    const clearSession = () => {
+      setIsSignedIn(false);
+      setUserKind(null);
+      setUser(null);
+      setPlatformUser(null);
+      setOrganization(null);
+      setOrganizations([]);
+      setActiveOrganization(null);
+      setMemberships([]);
+      setMfaPending(false);
+    };
+
+    // `markLoaded` is true only for the first load. `attempt` counts retries
+    // of that first load after a transient failure (see me-failure.ts).
+    const refreshMe = (markLoaded: boolean, attempt = 0) => {
       bffClient
         .get<MeResponse>('/api/auth/me')
         .then((data) => {
@@ -87,21 +102,25 @@ function IdentityProviderInner({
           setMemberships(data.memberships ?? []);
           setMfaPending(Boolean(data.mfaPending));
           setIsSignedIn(data.user !== null || data.platformUser !== null);
+          if (markLoaded) setIsLoaded(true);
         })
-        .catch(() => {
+        .catch((err: unknown) => {
           if (cancelled) return;
-          setIsSignedIn(false);
-          setUserKind(null);
-          setUser(null);
-          setPlatformUser(null);
-          setOrganization(null);
-          setOrganizations([]);
-          setActiveOrganization(null);
-          setMemberships([]);
-          setMfaPending(false);
-        })
-        .finally(() => {
-          if (!cancelled && markLoaded) setIsLoaded(true);
+          if (!isSessionEnded(err)) {
+            // 서버가 잠깐 끊긴 것(배포 중 교체 · 네트워크 · 5xx · 429).
+            // 떠 있는 화면은 지금 상태를 지킨다 — 다음 확인 때 다시 묻는다.
+            if (!markLoaded) return;
+            // 처음 불러오는 중이면 몇 번 더 묻는다.
+            const delay = INITIAL_ME_RETRY_DELAYS_MS[attempt];
+            if (delay !== undefined) {
+              setTimeout(() => {
+                if (!cancelled) refreshMe(true, attempt + 1);
+              }, delay);
+              return;
+            }
+          }
+          clearSession();
+          if (markLoaded) setIsLoaded(true);
         });
     };
 
