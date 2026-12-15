@@ -33,6 +33,7 @@ export const ko: AuthLabels = {
 
   signIn: {
     title: '로그인',
+    keepSignedIn: '로그인 상태 유지',
     passkey: '패스키로 로그인',
     continueWithProvider: (name) => `${name} 계정으로 로그인`,
     magicLinkSubmit: '로그인 링크 받기',

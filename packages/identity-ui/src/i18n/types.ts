@@ -54,6 +54,8 @@ export interface CommonLabels {
 
 export interface SignInLabels {
   title: string;
+  /** 브라우저를 닫아도 로그인을 남길지 고르는 체크박스. */
+  keepSignedIn: string;
   passkey: string;
   /** 소셜 로그인 버튼. 제공자 이름이 들어간다. */
   continueWithProvider: (providerName: string) => string;

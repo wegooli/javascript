@@ -29,6 +29,7 @@ export const en: AuthLabels = {
 
   signIn: {
     title: 'Sign in',
+    keepSignedIn: 'Keep me signed in',
     passkey: 'Continue with passkey',
     continueWithProvider: (name) => `Continue with ${name}`,
     magicLinkSubmit: 'Email me a sign-in link',

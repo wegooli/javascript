@@ -1,4 +1,5 @@
 import { IdentityError, IdentityErrorCodes } from './errors';
+import { isSessionOnly } from './keep-signed-in';
 
 let _baseUrl = '';
 let _publishableKey = '';
@@ -38,19 +39,32 @@ export function readSignInUrl(): string | null {
  */
 export function readAccessToken(): string | null {
   if (typeof window === 'undefined') return null;
-  return window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
+  return (
+    window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY) ??
+    window.sessionStorage.getItem(ACCESS_TOKEN_STORAGE_KEY)
+  );
 }
 
-/** Persist the bearer token after a successful PKCE token exchange. */
+/**
+ * Persist the bearer token after a successful PKCE token exchange.
+ *
+ * 「로그인 상태 유지」를 껐으면 sessionStorage 에 둔다 — 브라우저를 닫으면 함께
+ * 사라진다(keep-signed-in.ts). 다른 쪽에 남은 옛 토큰은 지운다.
+ */
 export function writeAccessToken(token: string): void {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, token);
+  const [keep, drop] = isSessionOnly()
+    ? [window.sessionStorage, window.localStorage]
+    : [window.localStorage, window.sessionStorage];
+  drop.removeItem(ACCESS_TOKEN_STORAGE_KEY);
+  keep.setItem(ACCESS_TOKEN_STORAGE_KEY, token);
 }
 
 /** Remove the bearer token — called on sign-out / 401. */
 export function clearAccessToken(): void {
   if (typeof window === 'undefined') return;
   window.localStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
+  window.sessionStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
 }
 
 function getBaseUrl(): string {
@@ -83,6 +97,8 @@ function authHeaders(): Record<string, string> {
   if (_publishableKey) headers['X-Platform-Publishable-Key'] = _publishableKey;
   const token = readAccessToken();
   if (token) headers['Authorization'] = `Bearer ${token}`;
+  // 「로그인 상태 유지」를 껐다 — 서버가 브라우저를 닫으면 사라지는 쿠키를 준다.
+  if (isSessionOnly()) headers['X-Identity-Session-Only'] = '1';
   return headers;
 }
 
