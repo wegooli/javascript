@@ -142,6 +142,39 @@ describe('SignIn', () => {
 
   // 로그인 방법이 여럿이면 "지난번에 뭘로 들어왔더라"를 매번 떠올려야 한다.
   // 마지막 방법에만 표시가 붙고, 나머지에는 붙지 않아야 쓸모가 있다.
+  describe('로그인 상태 유지', () => {
+    const POLICY = {
+      allowPasskey: true,
+      allowEmailOtp: true,
+      allowedOauthProviders: ['google'],
+      ssoEnabled: false,
+    };
+
+    beforeEach(() => {
+      window.localStorage.clear();
+      window.sessionStorage.clear();
+    });
+
+    it('기본은 꺼짐 — 이 탭의 로그인은 브라우저를 닫으면 끝난다', async () => {
+      renderWithProvider(<SignIn authPolicy={POLICY} />);
+      const box = screen.getByLabelText('로그인 상태 유지') as HTMLInputElement;
+      expect(box.checked).toBe(false);
+      await waitFor(() => expect(window.sessionStorage.getItem('wg_session_only')).toBe('1'));
+    });
+
+    it('켜면 지금까지처럼 남는다', async () => {
+      renderWithProvider(<SignIn authPolicy={POLICY} />);
+      fireEvent.click(screen.getByLabelText('로그인 상태 유지'));
+      await waitFor(() => expect(window.sessionStorage.getItem('wg_session_only')).toBeNull());
+    });
+
+    it('앱이 기본값을 켜 둘 수 있다', async () => {
+      renderWithProvider(<SignIn authPolicy={POLICY} defaultKeepSignedIn />);
+      expect((screen.getByLabelText('로그인 상태 유지') as HTMLInputElement).checked).toBe(true);
+      await waitFor(() => expect(window.sessionStorage.getItem('wg_session_only')).toBeNull());
+    });
+  });
+
   describe('지난번에 쓴 방법 표시', () => {
     const POLICY = {
       allowPasskey: true,

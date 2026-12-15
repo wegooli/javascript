@@ -80,4 +80,5 @@ export {
   clearLastMethod,
   oauthMethod,
 } from './api/last-method';
+export { setKeepSignedIn, isSessionOnly } from './api/keep-signed-in';
 export type { LastAuthMethod } from './api/last-method';

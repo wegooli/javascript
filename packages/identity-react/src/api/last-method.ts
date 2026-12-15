@@ -1,3 +1,5 @@
+import { isSessionOnly } from './keep-signed-in';
+
 /**
  * "Last used" sign-in method.
  *
@@ -77,6 +79,12 @@ export function readLastMethod(): LastAuthMethod | null {
 /** Record a completed sign-in. Call only after the sign-in actually succeeded. */
 export function rememberLastMethod(method: LastAuthMethod): void {
   if (!method) return;
+  // 「로그인 상태 유지」를 끈 로그인은 흔적을 남기지 않는다 — 공용 PC 의 다음
+  // 사람에게 앞 사람이 무엇으로 들어왔는지 보여 줄 이유가 없다. 있던 것도 지운다.
+  if (isSessionOnly()) {
+    clearLastMethod();
+    return;
+  }
   writeStore('local', LAST_KEY, method);
   removeStore('session', PENDING_KEY);
 }
@@ -98,7 +106,7 @@ export function promotePendingMethod(): LastAuthMethod | null {
   const pending = readStore('session', PENDING_KEY);
   if (!pending) return null;
   rememberLastMethod(pending);
-  return pending;
+  return isSessionOnly() ? null : pending;
 }
 
 /** Forget the remembered method — e.g. a "not you?" affordance. */

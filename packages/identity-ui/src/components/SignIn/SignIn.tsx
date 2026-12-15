@@ -15,6 +15,7 @@ import {
   rememberLastMethod,
   stashPendingMethod,
   oauthMethod,
+  setKeepSignedIn,
 } from '@wegooli/identity-react';
 import { Button } from '../../primitives/Button';
 import { Input } from '../../primitives/Input';
@@ -47,6 +48,13 @@ export interface SignInProps extends LocalizableProps {
    * consumers can drop `<SignIn />` standalone. Set to true when wrapping in AuthLayout.
    */
   bare?: boolean;
+  /**
+   * 「로그인 상태 유지」 체크박스의 처음 값. 기본은 꺼짐 — 브라우저를 닫으면
+   * 로그인이 끝난다(네이버 방식). 공용 PC 에서 창만 닫고 떠난 사람의 계정이
+   * 다음 사람에게 열려 있지 않게 하는 쪽을 기본으로 둔다. 개인 기기 위주의
+   * 앱이면 true 로 넘긴다.
+   */
+  defaultKeepSignedIn?: boolean;
 }
 
 const DEFAULT_POLICY: OrgAuthPolicy = {
@@ -67,6 +75,7 @@ export function SignIn({
   appearance,
   flow,
   bare = false,
+  defaultKeepSignedIn = false,
   locale,
   labels: labelOverrides,
 }: SignInProps): React.ReactElement {
@@ -126,6 +135,13 @@ export function SignIn({
   useEffect(() => {
     setLastMethod(readLastMethod());
   }, []);
+
+  // 「로그인 상태 유지」. 고른 값은 SDK 가 이 탭에 적어 두고, 어떤 방법으로
+  // 로그인하든(코드 · 패스키 · 소셜 · 메일 링크) 서버에 함께 전해진다.
+  const [keepSignedIn, setKeep] = useState(defaultKeepSignedIn);
+  useEffect(() => {
+    setKeepSignedIn(keepSignedIn);
+  }, [keepSignedIn]);
 
   // The single input value reused across kinds — semantically email or phone
   // depending on identifierKind. Username path isn't a passwordless OTP so we
@@ -205,6 +221,8 @@ export function SignIn({
     const pk = readPublishableKey();
     if (pk) params.set('publishableKey', pk);
     params.set('intent', 'sign-in');
+    // 다른 사이트를 다녀오는 흐름이라 요청 머리에 실을 수 없다. 주소로 보낸다.
+    if (!keepSignedIn) params.set('session_only', '1');
     // Attach PKCE challenge so the BFF callback can issue a one-time `?code=`
     // instead of the legacy `#access_token=` fragment. The verifier is stashed
     // in sessionStorage and consumed by IdentityProvider's handleOAuthCallback
@@ -480,6 +498,15 @@ export function SignIn({
           )}
         </>
       )}
+      <label className="flex items-center gap-2 pt-1 text-sm text-neutral-600 select-none cursor-pointer">
+        <input
+          type="checkbox"
+          checked={keepSignedIn}
+          onChange={(e) => setKeep(e.target.checked)}
+          className="h-4 w-4 rounded border-neutral-300 accent-[var(--brand-primary,#6c47ff)]"
+        />
+        {L.signIn.keepSignedIn}
+      </label>
     </div>
   );
 
