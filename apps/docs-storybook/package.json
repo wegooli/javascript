@@ -1,6 +1,6 @@
 {
   "name": "@wegooli/docs-storybook",
-  "version": "0.0.15",
+  "version": "0.0.16",
   "private": true,
   "description": "Storybook gallery for @wegooli/identity-ui components.",
   "scripts": {
