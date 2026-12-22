@@ -36,7 +36,12 @@ export function MFAChallenge({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    await verifyTOTP(code);
+    try {
+      await verifyTOTP(code);
+    } catch {
+      // 훅이 오류를 들고 있고, 배너가 보여 준다.
+      return;
+    }
     setDone(true);
     onSuccess?.();
   }

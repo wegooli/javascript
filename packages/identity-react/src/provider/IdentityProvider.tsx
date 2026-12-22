@@ -63,6 +63,7 @@ function IdentityProviderInner({
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [authPolicy, setAuthPolicy] = useState<OrgAuthPolicy | null>(null);
   const [mfaPending, setMfaPending] = useState(false);
+  const [mfaPendingKind, setMfaPendingKind] = useState<'challenge' | 'enroll' | null>(null);
   const [passwordChangePending, setPasswordChangePending] = useState(false);
 
   useEffect(() => {
@@ -83,6 +84,7 @@ function IdentityProviderInner({
       setActiveOrganization(null);
       setMemberships([]);
       setMfaPending(false);
+      setMfaPendingKind(null);
       setPasswordChangePending(false);
     };
 
@@ -103,6 +105,7 @@ function IdentityProviderInner({
           setActiveOrganization(data.activeOrganization ?? null);
           setMemberships(data.memberships ?? []);
           setMfaPending(Boolean(data.mfaPending));
+          setMfaPendingKind(data.mfaPending ? (data.mfaPendingKind === 'enroll' ? 'enroll' : 'challenge') : null);
           setPasswordChangePending(Boolean(data.passwordChangePending));
           setIsSignedIn(data.user !== null || data.platformUser !== null);
           if (markLoaded) setIsLoaded(true);
@@ -193,6 +196,7 @@ function IdentityProviderInner({
     setActiveOrganization(null);
     setMemberships([]);
     setMfaPending(false);
+    setMfaPendingKind(null);
     setPasswordChangePending(false);
     const target = readSignInUrl();
     if (typeof window !== 'undefined' && target) {
@@ -227,6 +231,7 @@ function IdentityProviderInner({
     memberships,
     authPolicy,
     mfaPending,
+    mfaPendingKind,
     passwordChangePending,
     getToken,
     signOut,

@@ -41,6 +41,12 @@ export interface MeResponse {
   /** TRUE when primary auth succeeded but the user must still complete MFA. */
   mfaPending?: boolean;
   /**
+   * 2단계 인증을 기다리는 이유. `challenge` 는 등록해 둔 인증 앱 확인, `enroll`
+   * 은 인증 앱 등록을 기다린다. 이 칸을 모르는 옛 서버는 보내지 않는다 —
+   * 그때는 `challenge` 로 본다.
+   */
+  mfaPendingKind?: 'challenge' | 'enroll';
+  /**
    * 임시 비밀번호로 들어온 세션. 새 비밀번호를 정하기 전에는 비밀번호 정하기 ·
    * 로그아웃 · 이 조회 말고는 아무것도 할 수 없고, 그동안 `user` 는 null 이다.
    */
@@ -138,6 +144,12 @@ export interface OrgAuthPolicy {
   /**
    * 가입할 때 비밀번호를 꼭 정하게 한다. 꺼져 있으면(비밀번호 로그인은 켜진 채)
    * 가입 화면이 비밀번호 정하기를 「건너뛰기」 할 수 있게 보여 준다.
+   *
+   * **서버가 강제하지 않는다.** 가입은 코드 확인에서 끝나고, 비밀번호는 그
+   * 다음 요청으로 정한다(설계안 46번 14장 3번). 그래서 비밀번호 단계에서 창을
+   * 새로 고치거나 닫으면 비밀번호 없이 가입된다. 코드로는 계속 들어올 수
+   * 있으므로 보안 구멍은 아니지만, 「모든 사람에게 비밀번호가 있다」고 믿으면
+   * 안 된다. 꼭 필요하면 `useProfile().profile.hasPassword` 로 확인해 다시 묻는다.
    */
   passwordRequiredAtSignup?: boolean;
 }
@@ -200,6 +212,12 @@ export interface EmailOTPVerifyResponse {
    * the customer app's own backend can attach Authorization: Bearer.
    */
   access_token?: string;
+  /**
+   * 2단계 인증이 더 남았는가(앱 사용자 흐름). `challenge` 는 인증 앱 확인,
+   * `enroll` 은 인증 앱 등록을 마쳐야 세션이 풀린다. 그동안 다른 요청은
+   * 403 `mfa_required` 로 막힌다. 이 칸을 모르는 옛 서버는 보내지 않는다.
+   */
+  mfaState?: 'complete' | 'challenge' | 'enroll';
 }
 
 // ---------------------------------------------------------------------------

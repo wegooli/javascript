@@ -105,7 +105,10 @@ function authHeaders(): Record<string, string> {
 async function handleResponse<T>(res: Response): Promise<T> {
   if (res.status === 401) {
     const text = await res.text().catch(() => '');
-    // 비밀번호 로그인이 틀렸다는 답도 401 이다. 세션이 끊긴 것이 아니므로
+    // 비밀번호 로그인(POST /api/auth/password/sign-in)이 틀렸다는 답도 401
+    // 이다. 서버에서 이 코드를 401 로 내는 곳은 그 창구뿐이고(identity
+    // apps/bff/internal/handler/password.go), 그 요청은 아직 세션이 없는
+    // 로그인 화면에서 나간다. 세션이 끊긴 것이 아니므로
     // 토큰을 지우거나 로그인 화면으로 보내지 않는다 — 보내면 지금 보고 있는
     // 로그인 화면이 새로 고쳐지면서 오류 문장이 사라진다.
     if (parseErrorBody(text).code === 'invalid_credentials') {

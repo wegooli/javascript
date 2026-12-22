@@ -1,4 +1,5 @@
 import type { AuthLabels } from './types';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../password-rules';
 
 /**
  * 한국어 문구 — 이 화면들의 기본값.
@@ -70,6 +71,18 @@ export const ko: AuthLabels = {
       ),
     codeLabel: '인증 코드',
     submit: '확인',
+    enrollTitle: '2단계 인증 설정',
+    enrollDescription:
+      '인증 앱(Google Authenticator, 1Password 등)으로 QR 코드를 찍은 뒤, 앱에 뜬 여섯 자리 숫자를 넣어 주세요.',
+    enrollQrAlt: '인증 앱에 등록할 QR 코드',
+    enrollManualKey: 'QR 코드를 찍을 수 없으면 이 키를 인증 앱에 직접 넣어 주세요.',
+    enrollOpenInApp: '이 기기의 인증 앱에서 열기',
+    enrollScanned: '등록했습니다',
+    enrollCodeLabel: '인증 코드',
+    enrollDeviceLabel: '기기 이름 (선택)',
+    enrollDevicePlaceholder: '회사 휴대폰',
+    enrollSubmit: '확인',
+    enrollDone: '2단계 인증을 켰습니다.',
   },
 
   password: {
@@ -137,12 +150,13 @@ export const ko: AuthLabels = {
       // 비밀번호 — 틀린 이유(없는 계정 · 틀린 비밀번호 · 너무 많이 틀림)는 서버가
       // 일부러 나누지 않는다. 나누면 누가 가입했는지 드러난다.
       invalid_credentials: '아이디 또는 비밀번호가 맞지 않습니다.',
-      password_too_short: '비밀번호는 10자 이상이어야 합니다.',
-      password_too_long: '비밀번호는 128자까지 넣을 수 있습니다.',
+      password_too_short: `비밀번호는 ${PASSWORD_MIN_LENGTH}자 이상이어야 합니다.`,
+      password_too_long: `비밀번호는 ${PASSWORD_MAX_LENGTH}자까지 넣을 수 있습니다.`,
       password_too_common: '너무 흔한 비밀번호입니다. 남이 짐작하기 어려운 것으로 정해 주세요.',
       password_same_as_account: '이메일 주소와 같은 비밀번호는 쓸 수 없습니다. 다른 것으로 정해 주세요.',
       current_password_invalid: '지금 비밀번호가 맞지 않습니다. 다시 확인해 주세요.',
       password_change_required: '새 비밀번호를 먼저 정해 주세요.',
+      mfa_required: '2단계 인증을 먼저 마쳐 주세요.',
       last_sign_in_method: '비밀번호가 유일한 로그인 방법이라 지울 수 없습니다. 이메일이나 휴대폰 번호를 먼저 등록해 주세요.',
 
       // 매직링크 — 한 번 쓰면 끝나는 링크라 "이미 썼다"가 가장 흔하다

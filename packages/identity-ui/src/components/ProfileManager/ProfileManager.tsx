@@ -4,7 +4,7 @@ import type { AuthLocale } from '@wegooli/identity-types';
 import { Button } from '../../primitives/Button';
 import { Input } from '../../primitives/Input';
 import { describeError, errorCode, useAuthLabels } from '../../i18n';
-import { PASSWORD_MIN_LENGTH } from '../PasswordChange/PasswordChange';
+import { PASSWORD_MIN_LENGTH } from '../../password-rules';
 import type { AuthLabels, PartialAuthLabels } from '../../i18n/types';
 
 export type ProfileSection = 'displayName' | 'email' | 'phone' | 'username' | 'password';
@@ -14,8 +14,10 @@ export interface ProfileManagerProps {
   className?: string;
   /**
    * 보여 줄 칸과 차례. 기본은 넷 다 — 앱이 비밀번호 로그인을 받으면
-   * (`authPolicy.allowPassword`) 맨 끝에 `'password'` 가 붙는다. 「내 정보」에서
-   * 휴대폰 번호 등록만 받고 싶은 앱은 `['phone']` 을 넘긴다.
+   * (`authPolicy.allowPassword`) 맨 끝에 `'password'` 가 붙는다. 정책은
+   * IdentityProvider 가 처음 그릴 때 발급키로 받아 오므로, 받아 오기 전 잠깐은
+   * 비밀번호 칸이 없다. 제공자 밖에서 그리면 늘 없다 — 그때는 `sections` 로
+   * 넘긴다. 「내 정보」에서 휴대폰 번호 등록만 받고 싶은 앱은 `['phone']` 을 넘긴다.
    */
   sections?: ProfileSection[];
   locale?: AuthLocale;

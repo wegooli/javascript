@@ -90,6 +90,19 @@ export interface MFALabels {
   prompt: (target: React.ReactNode | null) => React.ReactNode;
   codeLabel: string;
   submit: string;
+  /** 인증 앱 등록(MFAEnroll). 로그인 중 「등록이 필요한」 세션에도 나온다. */
+  enrollTitle: string;
+  enrollDescription: string;
+  enrollQrAlt: string;
+  enrollManualKey: string;
+  /** QR 을 그리지 못했을 때, 휴대폰에서 바로 인증 앱을 여는 링크. */
+  enrollOpenInApp: string;
+  enrollScanned: string;
+  enrollCodeLabel: string;
+  enrollDeviceLabel: string;
+  enrollDevicePlaceholder: string;
+  enrollSubmit: string;
+  enrollDone: string;
 }
 
 /** 비밀번호 로그인 · 임시 비밀번호 · 새 비밀번호 · 내 정보의 비밀번호 칸. */

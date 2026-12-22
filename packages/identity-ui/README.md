@@ -49,6 +49,16 @@ Primitives are also exported for custom flows:
 import { Button, Input, Card, Divider, SocialButton, GoogleIcon } from '@wegooli/identity-ui';
 ```
 
+## Password sign-in
+
+Turn on 「비밀번호」 in the app's sign-in settings and the screens pick it up from the public policy (`allowPassword`):
+
+- `<SignIn />` offers a password field, 「비밀번호를 잊으셨나요?」 (temporary password), and the `<PasswordChange />` step after a temporary-password sign-in.
+- `<SignUp />` asks for a password right after the code is verified. With `passwordRequiredAtSignup` off there is a 「건너뛰기」 button.
+- `<ProfileManager />` adds a `'password'` section to its default list once the policy has loaded (`IdentityProvider` fetches it on mount with the publishable key, signed in or not). Pass `sections` to choose explicitly.
+
+**`passwordRequiredAtSignup` is a screen rule, not a server rule.** The account is created when the code is verified; the password is set by a second request. Someone who reloads or closes the tab on the password step ends up with an account and no password. They can still sign in with a code, so it is not a security hole, but do not assume every account has a password — check `useProfile().profile.hasPassword` if you need one.
+
 ## Styles
 
 Import the stylesheet once, anywhere in your app:

@@ -18,6 +18,7 @@ import { Card } from '../../primitives/Card';
 import { ErrorBanner } from '../../primitives/ErrorBanner';
 import { resolveRedirect, providerDisplayName } from '../SignIn/SignIn';
 import { PasswordChange } from '../PasswordChange/PasswordChange';
+import { MfaStep } from '../SignIn/MfaStep';
 import { useAuthLabels } from '../../i18n';
 import type { LocalizableProps } from '../../i18n/types';
 
@@ -64,7 +65,10 @@ export function SignUp({
   const L = useAuthLabels(locale, labelOverrides, authPolicy);
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
-  const [step, setStep] = useState<'email' | 'otp' | 'password'>('email');
+  const [step, setStep] = useState<'email' | 'otp' | 'mfa' | 'password'>('email');
+  // 2단계 인증을 모두에게 요구하는 앱이면 코드 확인 직후의 세션은 2단계를
+  // 기다린다. 그동안 비밀번호 정하기는 403 mfa_required 로 막히므로 2단계가 먼저다.
+  const [mfaKind, setMfaKind] = useState<'challenge' | 'enroll'>('challenge');
   // 코드 확인으로 계정이 생긴 뒤, 비밀번호를 정하고 나서 갈 곳.
   const [afterPassword, setAfterPassword] = useState('/');
   // 비밀번호 로그인을 받는 앱이면 코드 확인 다음에 비밀번호를 정하게 한다.
@@ -93,6 +97,11 @@ export function SignUp({
     // 비밀번호를 정할 수 있다.
     const res = await verifyOTP(email, otp, { redirect: false });
     setAfterPassword(res?.redirectUrl || '/');
+    if (res?.mfaState === 'challenge' || res?.mfaState === 'enroll') {
+      setMfaKind(res.mfaState);
+      setStep('mfa');
+      return;
+    }
     setStep('password');
   }
 
@@ -144,7 +153,11 @@ export function SignUp({
       ? <div style={{ display: 'contents', ...brandStyle }}>{node}</div>
       : node;
 
-  const inner = step === 'password' ? (
+  const inner = step === 'mfa' ? (
+    <div style={{ fontFamily: appearance?.variables?.fontFamily }}>
+      <MfaStep kind={mfaKind} onSuccess={() => setStep('password')} locale={locale} labels={labelOverrides} />
+    </div>
+  ) : step === 'password' ? (
     <div style={{ fontFamily: appearance?.variables?.fontFamily }}>
       <PasswordChange
         bare

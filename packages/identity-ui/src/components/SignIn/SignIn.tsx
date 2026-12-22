@@ -25,8 +25,7 @@ import { SocialButton } from '../../primitives/SocialButton';
 import { ArrowRightIcon } from '../../primitives/icons';
 import { Card } from '../../primitives/Card';
 import { ErrorBanner } from '../../primitives/ErrorBanner';
-import { MFAChallenge } from '../MFAChallenge/MFAChallenge';
-import { MFAEnroll } from '../MFAEnroll/MFAEnroll';
+import { MfaStep } from './MfaStep';
 import { PasswordChange } from '../PasswordChange/PasswordChange';
 import { useAuthLabels } from '../../i18n';
 import type { LocalizableProps } from '../../i18n/types';
@@ -112,6 +111,7 @@ export function SignIn({
     authPolicy: contextPolicy,
     isLoaded: ctxLoaded,
     mfaPending,
+    mfaPendingKind,
     passwordChangePending,
   } = useIdentityContext();
   const authPolicy = authPolicyProp ?? contextPolicy ?? DEFAULT_POLICY;
@@ -127,7 +127,12 @@ export function SignIn({
 
   const customProviders = authPolicy.customProviders ?? [];
   const isLoading = ssoLoading || otpLoading || phoneOtpLoading || mlLoading || pkLoading || pwLoading;
-  const error = ssoError ?? otpError ?? phoneOtpError ?? mlError ?? pkError ?? pwError;
+  const latestError = ssoError ?? otpError ?? phoneOtpError ?? mlError ?? pkError ?? pwError;
+  // 오류는 각 훅이 다음 요청 때까지 들고 있다. 비밀번호 ↔ 코드를 바꾸거나
+  // 「비밀번호를 잊으셨나요?」로 넘어가면 앞 화면의 오류는 숨긴다. 새 오류는
+  // 새 객체이므로 다시 보인다.
+  const [hiddenError, setHiddenError] = useState<Error | null>(null);
+  const error = latestError === hiddenError ? null : latestError;
 
   // Identifier kind selection (Phase B). Defaults to the org's primary kind
   // when set; falls back to whatever the policy allows; finally falls back to
@@ -217,6 +222,8 @@ export function SignIn({
     }
     rememberLastMethod('password');
     setTemporarySent(false);
+    // 다음 단계로 넘어가면 비밀번호를 화면 상태에 남겨 두지 않는다.
+    setPassword('');
     if (res.mfaState === 'complete' && !res.passwordChangeRequired) {
       // 훅이 이미 이동을 시작했다.
       onSuccess?.();
@@ -225,7 +232,7 @@ export function SignIn({
     setPending({
       mfa: res.mfaState === 'complete' ? null : res.mfaState,
       passwordChange: res.passwordChangeRequired,
-      redirectUrl: res.redirectUrl || '/',
+      redirectUrl: redirectUrl ?? (res.redirectUrl || '/'),
     });
   }
 
@@ -242,6 +249,7 @@ export function SignIn({
   }
 
   function openForgot(): void {
+    setHiddenError(latestError);
     setForgotChannel(usingPhone ? 'sms' : 'email');
     setTemporarySent(false);
     setForgot(true);
@@ -557,7 +565,10 @@ export function SignIn({
               </Button>
               <button
                 type="button"
-                onClick={() => setForgot(false)}
+                onClick={() => {
+                  setHiddenError(latestError);
+                  setForgot(false);
+                }}
                 className="w-full text-sm text-neutral-500 hover:text-neutral-700"
               >
                 {L.password.forgotBack}
@@ -575,6 +586,7 @@ export function SignIn({
                       onClick={() => {
                         setIdentifierKind('email');
                         setEmail('');
+                        setPassword('');
                       }}
                       className={`relative flex-1 py-1.5 rounded font-medium ${
                         identifierKind === 'email' ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-500'
@@ -590,6 +602,7 @@ export function SignIn({
                       onClick={() => {
                         setIdentifierKind('phone');
                         setEmail('');
+                        setPassword('');
                       }}
                       className={`relative flex-1 py-1.5 rounded font-medium ${
                         identifierKind === 'phone' ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-500'
@@ -675,6 +688,8 @@ export function SignIn({
                   onClick={() => {
                     setCredMode(passwordMode ? 'code' : 'password');
                     setTemporarySent(false);
+                    setPassword('');
+                    setHiddenError(latestError);
                   }}
                   className="w-full text-sm text-neutral-500 hover:text-neutral-700"
                 >
@@ -758,10 +773,10 @@ export function SignIn({
   // 2단계 인증이 먼저다. 서버가 2단계를 마치기 전에는 비밀번호 정하기를 막는다.
   let pendingStep: React.ReactElement | null = null;
   if (pending) {
-    if (pending.mfa === 'challenge') {
-      pendingStep = <MFAChallenge bare onSuccess={afterPendingMfa} locale={locale} labels={labelOverrides} />;
-    } else if (pending.mfa === 'enroll') {
-      pendingStep = <MFAEnroll bare onSuccess={afterPendingMfa} />;
+    if (pending.mfa) {
+      pendingStep = (
+        <MfaStep kind={pending.mfa} onSuccess={afterPendingMfa} locale={locale} labels={labelOverrides} />
+      );
     } else if (pending.passwordChange) {
       pendingStep = (
         <PasswordChange
@@ -774,7 +789,10 @@ export function SignIn({
       );
     }
   } else if (mfaPending) {
-    pendingStep = <MFAChallenge bare onSuccess={onSuccess} locale={locale} labels={labelOverrides} />;
+    // 새로 고친 뒤. 이유를 보내지 않는 옛 서버면 확인(challenge)으로 본다.
+    pendingStep = (
+      <MfaStep kind={mfaPendingKind ?? 'challenge'} onSuccess={onSuccess} locale={locale} labels={labelOverrides} />
+    );
   } else if (passwordChangePending) {
     pendingStep = (
       <PasswordChange

@@ -84,6 +84,7 @@ function ctx(over: Partial<IdentityContextValue>): IdentityContextValue {
     memberships: [],
     authPolicy: null,
     mfaPending: false,
+    mfaPendingKind: null,
     passwordChangePending: false,
     getToken: async () => null,
     signOut: async () => undefined,
@@ -197,6 +198,45 @@ describe('비밀번호 로그인 — 보내기와 답', () => {
   });
 });
 
+describe('비밀번호 로그인 — 화면 상태 정리', () => {
+  it('코드로 바꾸면 앞의 오류와 넣어 둔 비밀번호를 지운다', async () => {
+    replies['/api/auth/password/sign-in'] = { status: 401, body: { error: 'invalid_credentials' } };
+    render(<MockProvider><SignIn authPolicy={WITH_PASSWORD} /></MockProvider>);
+    await signInWithPassword('a@example.com', 'wrong-password');
+    await waitFor(() => expect(screen.getByRole('alert')).toBeDefined());
+
+    fireEvent.click(screen.getByRole('button', { name: '코드로 받기' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '비밀번호로 로그인' }));
+    expect((screen.getByLabelText('비밀번호') as HTMLInputElement).value).toBe('');
+  });
+
+  it('「비밀번호를 잊으셨나요?」로 넘어가면 앞의 오류를 숨긴다', async () => {
+    replies['/api/auth/password/sign-in'] = { status: 401, body: { error: 'invalid_credentials' } };
+    render(<MockProvider><SignIn authPolicy={WITH_PASSWORD} /></MockProvider>);
+    await signInWithPassword('a@example.com', 'wrong-password');
+    await waitFor(() => expect(screen.getByRole('alert')).toBeDefined());
+    fireEvent.click(screen.getByRole('button', { name: '비밀번호를 잊으셨나요?' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('redirectUrl 을 주면 임시 비밀번호 다음에도 그곳으로 간다', async () => {
+    replies['/api/auth/password/sign-in'] = {
+      status: 200,
+      body: { status: 'ok', redirectUrl: '/', mfaState: 'complete', passwordChangeRequired: true },
+    };
+    replies['/api/auth/profile/password'] = { status: 200, body: { status: 'ok' } };
+    render(<MockProvider><SignIn authPolicy={WITH_PASSWORD} redirectUrl="/home" /></MockProvider>);
+    await signInWithPassword('a@example.com', 'TEMPpassw0rd');
+    fireEvent.change(screen.getByLabelText('새 비밀번호'), { target: { value: 'a-much-better-one' } });
+    fireEvent.change(screen.getByLabelText('새 비밀번호 확인'), { target: { value: 'a-much-better-one' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '비밀번호 저장' }));
+    });
+    expect(assigned).toBe('/home');
+  });
+});
+
 describe('비밀번호를 잊었을 때', () => {
   it('임시 비밀번호를 요청하면 계정이 있는지 드러내지 않는 안내와 함께 비밀번호 칸으로 돌아온다', async () => {
     replies['/api/auth/password/temporary'] = { status: 200, body: { status: 'ok' } };
@@ -269,6 +309,31 @@ describe('새로 고친 뒤에도 잠긴 세션이면', () => {
     );
     expect(screen.getByText('새 비밀번호 정하기')).toBeDefined();
     expect(screen.queryByLabelText('이메일 주소')).toBeNull();
+  });
+
+  it('인증 앱 등록을 기다리는 세션이면(mfaPendingKind: enroll) 확인 대신 등록 화면이다', () => {
+    replies['/api/auth/mfa/totp/enroll/begin'] = {
+      status: 200,
+      body: { enrollmentId: 'e1', secret: 'SECRET', otpauthUrl: 'otpauth://totp/x?secret=SECRET' },
+    };
+    render(
+      <IdentityContext.Provider
+        value={ctx({ authPolicy: WITH_PASSWORD, mfaPending: true, mfaPendingKind: 'enroll' })}
+      >
+        <SignIn />
+      </IdentityContext.Provider>,
+    );
+    expect(screen.getByText('2단계 인증 설정')).toBeDefined();
+    expect(screen.queryByLabelText('인증 코드')).toBeNull();
+  });
+
+  it('이유를 보내지 않는 옛 서버면 확인 화면이다', () => {
+    render(
+      <IdentityContext.Provider value={ctx({ authPolicy: WITH_PASSWORD, mfaPending: true, mfaPendingKind: null })}>
+        <SignIn />
+      </IdentityContext.Provider>,
+    );
+    expect(screen.getByText('2단계 인증')).toBeDefined();
   });
 
   it('2단계 인증도 남았으면 그것이 먼저다', () => {

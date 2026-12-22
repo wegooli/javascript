@@ -7,8 +7,9 @@ import { ErrorBanner } from '../../primitives/ErrorBanner';
 import { useAuthLabels } from '../../i18n';
 import type { LocalizableProps } from '../../i18n/types';
 
-/** 서버 규칙과 같은 최소 길이(설계안 46번 3장). 서버가 다시 확인한다. */
-export const PASSWORD_MIN_LENGTH = 10;
+import { PASSWORD_MIN_LENGTH } from '../../password-rules';
+
+export { PASSWORD_MIN_LENGTH };
 
 export interface PasswordChangeProps extends LocalizableProps {
   /** 새 비밀번호를 저장한 뒤 불린다. */

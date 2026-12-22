@@ -1,4 +1,5 @@
 import type { AuthLabels } from './types';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../password-rules';
 
 /**
  * English copy — opt in with `locale="en"` (or the app's `branding.locale`).
@@ -63,6 +64,18 @@ export const en: AuthLabels = {
       ),
     codeLabel: 'Authentication code',
     submit: 'Verify',
+    enrollTitle: 'Set up two-factor authentication',
+    enrollDescription:
+      'Scan the QR code with your authenticator app (Google Authenticator, 1Password…), then enter the 6-digit code it shows.',
+    enrollQrAlt: 'QR code for your authenticator app',
+    enrollManualKey: "Can't scan? Enter this key in your authenticator app.",
+    enrollOpenInApp: 'Open in an authenticator app on this device',
+    enrollScanned: "I've added it",
+    enrollCodeLabel: 'Verification code',
+    enrollDeviceLabel: 'Device name (optional)',
+    enrollDevicePlaceholder: 'Work phone',
+    enrollSubmit: 'Confirm',
+    enrollDone: 'Two-factor authentication is now on.',
   },
 
   password: {
@@ -130,12 +143,13 @@ export const en: AuthLabels = {
       unauthorized: "Those sign-in details didn't work. Please try again.",
 
       invalid_credentials: "That username or password isn't right.",
-      password_too_short: 'Your password needs at least 10 characters.',
-      password_too_long: 'Your password can be at most 128 characters.',
+      password_too_short: `Your password needs at least ${PASSWORD_MIN_LENGTH} characters.`,
+      password_too_long: `Your password can be at most ${PASSWORD_MAX_LENGTH} characters.`,
       password_too_common: "That password is too common. Choose one that's hard to guess.",
       password_same_as_account: "Your password can't be the same as your email address. Choose another.",
       current_password_invalid: "Your current password isn't right. Please check it.",
       password_change_required: 'Please choose a new password first.',
+      mfa_required: 'Please finish two-factor authentication first.',
       last_sign_in_method:
         "Your password is your only way to sign in, so it can't be removed. Add an email or phone number first.",
 
