@@ -39,6 +39,7 @@ export default function SignInPage() {
 | `<OrganizationProfile />` | Organization settings (name, logo, branding). |
 | `<MFAChallenge />` | Step-up MFA prompt during sign-in. |
 | `<PasswordChange />` | Choose a new password (after a temporary one, or right after sign-up). |
+| `<PhoneEnrollment />` | Register a phone number from an admin-issued enrollment link. |
 | `<MFAEnroll />` | Enroll TOTP / SMS / email factors. |
 | `<PasskeyManager />` | List, add, and remove WebAuthn credentials. |
 | `<ProfileManager />` | Manage identifiers (email/phone/username) and the password. |
@@ -60,6 +61,24 @@ Turn on 「비밀번호」 in the app's sign-in settings and the screens pick it
 **`passwordRequiredAtSignup` is a screen rule, not a server rule.** The account is created when the code is verified; the password is set by a second request. Someone who reloads or closes the tab on the password step ends up with an account and no password. They can still sign in with a code, so it is not a security hole, but do not assume every account has a password — check `useProfile().profile.hasPassword` if you need one.
 
 > **QR 코드와 CSP:** 인증 앱 등록 화면(`MFAEnroll`)은 QR 을 브라우저 안에서 `data:` 그림으로 만든다. 사이트의 CSP `img-src` 에 `data:` 가 없으면 그림 대신 「인증 앱에서 열기」 링크와 직접 입력용 키가 보인다.
+
+## Phone enrollment link
+
+An administrator issues a one-time link for a member (`POST /v1/users/:id/phone-enrollment` with a secret key, giving the app page that hosts this screen as `redirectUrl`). The link looks like `https://app.example.com/enroll#enrollment_token=…`. Put the component on that page:
+
+```tsx
+import { PhoneEnrollment } from '@wegooli/identity-ui';
+
+export default function EnrollPage() {
+  return <PhoneEnrollment redirectUrl="/" />;
+}
+```
+
+- It reads the token from `#enrollment_token=` (falling back to `?enrollment_token=`), or from the `token` prop.
+- The person enters their number, gets a text message code and confirms it. The number is then registered as verified and they are signed in. If the app requires two-factor authentication, that step follows.
+- The link works once. After success the token is removed from the address bar with `history.replaceState`.
+- Afterwards it goes to `redirectUrl`, or calls `onSuccess` (and stays put if only `onSuccess` is given), or else goes where the server says.
+- Text messages must be on for the app (otherwise `method_disabled`).
 
 ## Styles
 

@@ -23,6 +23,7 @@ export interface AuthLabels {
   signUp: SignUpLabels;
   mfa: MFALabels;
   password: PasswordLabels;
+  phoneEnrollment: PhoneEnrollmentLabels;
   errors: AuthErrorLabels;
 }
 
@@ -156,6 +157,30 @@ export interface PasswordLabels {
   removeConfirm: string;
   saved: string;
   removed: string;
+}
+
+/**
+ * 번호 등록 링크(PhoneEnrollment). 관리자가 준 한 번짜리 링크로 들어온
+ * 사람이 자기 휴대폰 번호를 등록한다. 번호 칸 · 코드 칸 · 다시 받기 글자는
+ * `common` 의 것을 같이 쓴다.
+ */
+export interface PhoneEnrollmentLabels {
+  title: string;
+  /** 링크를 확인하는 동안. */
+  checking: string;
+  /**
+   * 링크를 연 사람에게 어느 계정인지 알려 주는 첫 문장. 가린 이메일
+   * (`a***@example.com`)을 알 수 있을 때만 target 이 들어온다.
+   */
+  intro: (target: React.ReactNode | null) => React.ReactNode;
+  /** 쓸 수 없는 링크(만료 · 이미 씀 · 회수됨). 서버는 이유를 나누지 않는다. */
+  invalidLink: string;
+  sendCode: string;
+  /** 코드를 보낸 뒤의 안내. 링크가 가리키는 계정의 번호 등록이라 「보냈습니다」라고 말해도 된다. */
+  codeSent: (target: React.ReactNode) => React.ReactNode;
+  submit: string;
+  /** 등록을 마쳤고 이동할 곳이 없을 때. */
+  done: string;
 }
 
 export interface AuthErrorLabels {

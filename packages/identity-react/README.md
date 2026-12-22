@@ -79,6 +79,7 @@ export function Header() {
 | `usePhoneOTP()` | Send/verify SMS OTP. |
 | `useMagicLink()` | Request/consume magic link. |
 | `usePassword()` | Password sign-in, temporary password, set/remove password. |
+| `usePhoneEnrollment(token)` | Register a phone number from an admin-issued enrollment link (`inspect` / `send` / `verify`). |
 | `useMFA()` | List, enroll, and verify MFA factors. |
 | `usePasskey()` | WebAuthn (FIDO2) enrollment and assertion. |
 | `useProfile()` | Update user profile and identifiers. |

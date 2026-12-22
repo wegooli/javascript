@@ -126,6 +126,22 @@ export const ko: AuthLabels = {
     removed: '비밀번호를 지웠습니다.',
   },
 
+  phoneEnrollment: {
+    title: '휴대폰 번호 등록',
+    checking: '링크를 확인하고 있습니다…',
+    intro: (target) =>
+      target ? (
+        <>{target} 계정에 휴대폰 번호를 등록합니다.</>
+      ) : (
+        <>관리자가 보낸 링크로 계정에 휴대폰 번호를 등록합니다.</>
+      ),
+    invalidLink: '링크가 만료됐거나 이미 쓰였습니다. 관리자에게 새 링크를 요청해 주세요.',
+    sendCode: '확인 코드 받기',
+    codeSent: (target) => <>{target} 번호로 보낸 여섯 자리 코드를 넣어 주세요.</>,
+    submit: '번호 등록',
+    done: '휴대폰 번호를 등록했습니다. 다음부터 이 번호로 문자 코드를 받아 로그인할 수 있습니다.',
+  },
+
   errors: {
     fallback: '문제가 생겼습니다. 잠시 뒤에 다시 시도해 주세요.',
     rateLimited: (seconds) => {
@@ -163,6 +179,11 @@ export const ko: AuthLabels = {
       invalid_token: '이 링크는 이미 썼거나 시간이 지났습니다. 링크를 다시 받아 주세요.',
       token_required: '링크가 온전하지 않습니다. 메일에 있는 링크를 다시 눌러 주세요.',
       org_mismatch: '이 링크는 다른 서비스에서 보낸 것입니다. 이 화면에서 다시 로그인해 주세요.',
+
+      // 번호 등록 링크 — 링크가 왜 안 되는지(만료 · 이미 씀 · 회수)는 서버가 나누지 않는다
+      enrollment_invalid: '링크가 만료됐거나 이미 쓰였습니다. 관리자에게 새 링크를 요청해 주세요.',
+      enrollment_failed:
+        '코드가 맞지 않거나 시간이 지났습니다. 코드를 다시 받아 주세요. 계속 안 되면 관리자에게 새 링크를 요청해 주세요.',
 
       // 패스키
       webauthn_unavailable: '이 브라우저에서는 패스키를 쓸 수 없습니다. 이메일로 로그인해 주세요.',

@@ -41,6 +41,8 @@ export type {
   EmailOTPVerifyResponse,
   PasswordSignInRequest,
   PasswordSignInResponse,
+  PhoneEnrollmentInspectResponse,
+  PhoneEnrollmentVerifyResponse,
   TemporaryPasswordChannel,
   TemporaryPasswordRequest,
   SetPasswordRequest,

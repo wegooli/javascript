@@ -111,9 +111,14 @@ async function handleResponse<T>(res: Response): Promise<T> {
     // 로그인 화면에서 나간다. 세션이 끊긴 것이 아니므로
     // 토큰을 지우거나 로그인 화면으로 보내지 않는다 — 보내면 지금 보고 있는
     // 로그인 화면이 새로 고쳐지면서 오류 문장이 사라진다.
-    if (parseErrorBody(text).code === 'invalid_credentials') {
+    //
+    // 번호 등록 링크의 코드 확인(POST /api/auth/phone-enrollment/verify)이
+    // 틀렸다는 `enrollment_failed` 도 같다(identity phone_enrollment.go). 그
+    // 화면을 새로 고치면 사람이 링크 화면에서 쫓겨난다.
+    const code = parseErrorBody(text).code;
+    if (code === 'invalid_credentials' || code === 'enrollment_failed') {
       throw new IdentityError(`BFF request failed (401): ${text}`, {
-        code: 'invalid_credentials',
+        code,
         status: 401,
       });
     }

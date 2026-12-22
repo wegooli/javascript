@@ -119,6 +119,22 @@ export const en: AuthLabels = {
     removed: 'Your password has been removed.',
   },
 
+  phoneEnrollment: {
+    title: 'Add your phone number',
+    checking: 'Checking your link…',
+    intro: (target) =>
+      target ? (
+        <>You are adding a phone number to the account {target}.</>
+      ) : (
+        <>Use this link from your administrator to add a phone number to your account.</>
+      ),
+    invalidLink: 'This link has expired or has already been used. Ask your administrator for a new one.',
+    sendCode: 'Text me a code',
+    codeSent: (target) => <>Enter the six-digit code we texted to {target}.</>,
+    submit: 'Add number',
+    done: 'Your phone number is added. Next time you can sign in with a text message code.',
+  },
+
   errors: {
     fallback: 'Something went wrong. Please try again in a moment.',
     rateLimited: (seconds) => {
@@ -156,6 +172,10 @@ export const en: AuthLabels = {
       invalid_token: 'This link has already been used or has expired. Request a new one.',
       token_required: 'This link is incomplete. Open the link from your email again.',
       org_mismatch: 'This link was sent by a different service. Please sign in from this screen.',
+
+      enrollment_invalid: 'This link has expired or has already been used. Ask your administrator for a new one.',
+      enrollment_failed:
+        "That code is wrong or has expired. Request a new one. If it still doesn't work, ask your administrator for a new link.",
 
       webauthn_unavailable: "This browser can't use passkeys. Sign in with your email instead.",
       passkey_cancelled: 'Passkey check was cancelled. Try again or sign in with your email.',
