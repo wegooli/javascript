@@ -251,6 +251,15 @@ function PhoneSection({
   );
 }
 
+/**
+ * 한국 휴대폰 번호는 저장된 국제 형식(+821012345678) 대신 늘 보던 모양(010-1234-5678)으로 보여 준다.
+ * 그 밖의 번호는 저장된 그대로 둔다.
+ */
+export function displayPhone(v: string): string {
+  const m = /^\+82(1\d)(\d{3,4})(\d{4})$/.exec(v);
+  return m ? `0${m[1]}-${m[2]}-${m[3]}` : v;
+}
+
 function ChangeWithVerificationSection({
   title,
   description,
@@ -320,7 +329,7 @@ function ChangeWithVerificationSection({
     <Section title={title} description={description}>
       {currentValue && (
         <div className="flex items-center gap-2 mb-3">
-          <code className="text-sm bg-neutral-100 px-2 py-1 rounded flex-1 truncate">{currentValue}</code>
+          <code className="text-sm bg-neutral-100 px-2 py-1 rounded flex-1 truncate">{type === 'tel' ? displayPhone(currentValue) : currentValue}</code>
           <button
             type="button"
             onClick={() => void remove()}
@@ -342,7 +351,7 @@ function ChangeWithVerificationSection({
             />
           </div>
           <Button onClick={() => void start()} disabled={!pendingValue || loading} loading={loading}>
-            {currentValue ? 'Change' : 'Add'}
+            {currentValue ? '바꾸기' : '등록'}
           </Button>
         </div>
       ) : (
@@ -431,7 +440,7 @@ function UsernameSection({
           <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder="my_username" />
         </div>
         <Button onClick={() => void onSave(value)} disabled={!dirty || loading} loading={loading}>
-          {currentValue ? 'Change' : 'Add'}
+          {currentValue ? '바꾸기' : '등록'}
         </Button>
       </div>
     </Section>
