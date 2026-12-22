@@ -148,11 +148,35 @@ export function SignIn({
   // route those through passkey today.
   const usingPhone = identifierKind === 'phone';
 
+  // 문자 코드는 같은 번호에 1분에 한 번만 나간다(서버 제한). 버튼을 미리
+  // 잠가 두면 눌렀다가 「너무 자주」를 보는 일이 없다.
+  const [resendReadyAt, setResendReadyAt] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (step !== 'otp' || !usingPhone) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [step, usingPhone]);
+  const resendWait = Math.max(0, Math.ceil((resendReadyAt - now) / 1000));
+
+  async function handleResendPhone(): Promise<void> {
+    try {
+      await sendPhoneOTP(email);
+      setResendReadyAt(Date.now() + 60_000);
+    } catch (err) {
+      const wait = (err as { retryAfter?: number }).retryAfter;
+      if (typeof wait === 'number') setResendReadyAt(Date.now() + wait * 1000);
+    }
+    setNow(Date.now());
+  }
+
   async function handleEmailSubmit(e: React.FormEvent): Promise<void> {
     e.preventDefault();
     // Phone identifier — always OTP via SMS, no magic-link variant.
     if (usingPhone) {
       await sendPhoneOTP(email);
+      setResendReadyAt(Date.now() + 60_000);
+      setNow(Date.now());
       setStep('otp');
       return;
     }
@@ -487,6 +511,17 @@ export function SignIn({
               <Button type="submit" loading={isLoading} disabled={!otp} className="w-full" iconRight={<ArrowRightIcon />}>
                 {L.common.verifyOtp}
               </Button>
+              {usingPhone && (
+                <button
+                  type="button"
+                  onClick={() => void handleResendPhone()}
+                  disabled={resendWait > 0 || isLoading}
+                  aria-live="polite"
+                  className="w-full text-sm text-neutral-600 hover:text-neutral-900 disabled:text-neutral-400 disabled:cursor-not-allowed"
+                >
+                  {resendWait > 0 ? L.common.resendIn(resendWait) : L.common.resendCode}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setStep('email')}

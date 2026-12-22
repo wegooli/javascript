@@ -13,7 +13,7 @@ export const en: AuthLabels = {
     emailLabel: 'Email address',
     emailPlaceholder: 'you@example.com',
     phoneLabel: 'Phone number',
-    phonePlaceholder: '+82 10 1234 5678',
+    phonePlaceholder: '010-1234-5678',
     emailTab: 'Email',
     phoneTab: 'Phone',
     submit: 'Continue',
@@ -21,7 +21,14 @@ export const en: AuthLabels = {
     otpPlaceholder: '123456',
     verifyOtp: 'Verify code',
     otpSentToEmail: (target) => <>Enter the one-time code we sent to {target}.</>,
-    otpSentToPhone: (target) => <>Enter the one-time code we sent to {target}.</>,
+    otpSentToPhone: (target) => (
+      <>
+        If {target} is registered, we texted it a code. No text? Sign in with email or contact your administrator.
+      </>
+    ),
+    resendCode: 'Send a new code',
+    reauthAction: 'Sign in again',
+    resendIn: (seconds) => `You can ask for a new code in ${seconds}s`,
     restartEmail: 'Use a different email',
     restartPhone: 'Use a different number',
     lastUsed: 'Last used',
@@ -74,7 +81,9 @@ export const en: AuthLabels = {
       account_not_found: "No account exists for that email. Create one from the sign-up page.",
       account_exists: 'An account already exists. Please sign in instead.',
       invalid_email: "That email address doesn't look right. Please check it and try again.",
-      invalid_phone: 'That phone number does not look right. Include the country code (+82).',
+      invalid_phone: 'Enter a Korean mobile number like 010-1234-5678.',
+      phone_in_use: 'This number belongs to another account. Please contact your administrator.',
+      reauth_required: 'For your security, sign in again before adding a phone number.',
       invalid_body: 'Please check what you entered and try again.',
       verify_failed: 'That code is wrong or has expired. Request a new one.',
       unauthorized: "Those sign-in details didn't work. Please try again.",
@@ -91,6 +100,8 @@ export const en: AuthLabels = {
       invalid_credential: "We couldn't verify that passkey. Please try again.",
 
       send_failed: "We couldn't send that. Please try again in a moment.",
+      sms_unavailable: "We can't send text messages right now. Sign in with email or try again shortly.",
+      sms_daily_limit: "Today's text message limit has been reached. Sign in with email or contact your administrator.",
       create_failed: "We couldn't create the sign-in link. Please try again in a moment.",
       session_failed: "We couldn't finish signing you in. Please try again in a moment.",
       auth_failed: "We couldn't finish signing you in. Please try again in a moment.",
@@ -101,6 +112,8 @@ export const en: AuthLabels = {
       crypto_unavailable: "This browser can't start sign-in. Please use an up-to-date browser.",
 
       publishable_key_required: "This app's sign-in setup is incomplete. Please let the site owner know.",
+      method_disabled: "This sign-in method isn't available for this app. Please use another one.",
+      policy_unavailable: "We couldn't load the sign-in settings. Please try again in a moment.",
       redirect_not_allowed: 'That return address is not allowed. Please let the site owner know.',
       invalid_session_data: 'The sign-in was interrupted. Please start again.',
     },

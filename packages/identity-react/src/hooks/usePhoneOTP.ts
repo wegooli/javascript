@@ -11,8 +11,14 @@ export interface UsePhoneOTPReturn {
 
 /**
  * Phone-based OTP authentication. Tenant-only — the BFF endpoint requires a
- * publishable_key (org context). Uses the SMS provider configured at the
- * server (defaults to LogSMSSender in dev — codes appear in BFF stdout).
+ * publishable_key (org context).
+ *
+ * The server answers `send` with the same 200 whether or not the number is
+ * registered, and sends nothing for numbers that may not sign in — so a
+ * resolved `send` means "asked", not "delivered". It accepts 010-1234-5678,
+ * 01012345678 or +82 10 1234 5678 (Korean mobiles only) and allows one code a
+ * minute per number; a second call inside that minute rejects with
+ * `rate_limited` and `retryAfter`.
  */
 export function usePhoneOTP(opts?: { intent?: 'sign-in' | 'sign-up' }): UsePhoneOTPReturn {
   const [isLoading, setIsLoading] = useState(false);

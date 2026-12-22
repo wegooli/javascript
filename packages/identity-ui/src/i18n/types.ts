@@ -32,8 +32,8 @@ export interface CommonLabels {
   emailPlaceholder: string;
   phoneLabel: string;
   /**
-   * 서버(SMS 발송)가 E.164 형식을 요구한다 — `+82` 로 시작하지 않으면
-   * 문자가 나가지 않는다. 그래서 예시도 그 형식으로 둔다.
+   * 서버가 `010-1234-5678` · `01012345678` · `+82 10 1234 5678` 을 모두
+   * 같은 번호로 받는다(국내 휴대폰만). 예시는 사람이 늘 쓰는 모양으로 둔다.
    */
   phonePlaceholder: string;
   emailTab: string;
@@ -45,6 +45,11 @@ export interface CommonLabels {
   /** 코드를 보낸 뒤의 안내. 받는 곳이 이메일일 때와 전화일 때를 나눈다. */
   otpSentToEmail: (target: React.ReactNode) => React.ReactNode;
   otpSentToPhone: (target: React.ReactNode) => React.ReactNode;
+  /** 코드를 다시 보내는 버튼과, 기다리는 동안의 글자. 서버는 같은 번호에 1분에 한 번만 보낸다. */
+  resendCode: string;
+  resendIn: (seconds: number) => string;
+  /** 「다시 로그인해야 합니다」 오류 옆에 붙는 버튼. 앱이 onReauthRequired 를 줄 때만 보인다. */
+  reauthAction: string;
   /** 코드 입력 화면에서 주소/번호를 다시 넣으러 돌아가는 버튼. */
   restartEmail: string;
   restartPhone: string;

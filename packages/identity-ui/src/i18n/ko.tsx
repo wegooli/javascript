@@ -17,7 +17,7 @@ export const ko: AuthLabels = {
     emailLabel: '이메일 주소',
     emailPlaceholder: 'you@example.com',
     phoneLabel: '휴대폰 번호',
-    phonePlaceholder: '+82 10 1234 5678',
+    phonePlaceholder: '010-1234-5678',
     emailTab: '이메일',
     phoneTab: '휴대폰',
     submit: '계속',
@@ -25,7 +25,17 @@ export const ko: AuthLabels = {
     otpPlaceholder: '123456',
     verifyOtp: '확인',
     otpSentToEmail: (target) => <>{target} 주소로 보낸 일회용 코드를 넣어 주세요.</>,
-    otpSentToPhone: (target) => <>{target} 번호로 보낸 일회용 코드를 넣어 주세요.</>,
+    // 서버는 등록되지 않은 번호에도 같은 답을 준다(누가 가입했는지 드러내지
+    // 않으려고). 그래서 「보냈습니다」라고 단정하지 않는다.
+    otpSentToPhone: (target) => (
+      <>
+        {target} 번호가 등록돼 있다면 문자로 코드를 보냈습니다. 문자가 오지 않으면 이메일로 로그인하거나 관리자에게
+        문의해 주세요.
+      </>
+    ),
+    resendCode: '코드 다시 받기',
+    reauthAction: '다시 로그인',
+    resendIn: (seconds) => `${seconds}초 뒤에 다시 받을 수 있습니다`,
     restartEmail: '이메일 주소 다시 넣기',
     restartPhone: '휴대폰 번호 다시 넣기',
     lastUsed: '지난번에 사용',
@@ -76,7 +86,9 @@ export const ko: AuthLabels = {
       account_not_found: '등록된 계정이 없습니다. 가입하기에서 새 계정을 만드세요.',
       account_exists: '이미 계정이 있습니다. 로그인하세요.',
       invalid_email: '이메일 주소 형식이 맞지 않습니다. 다시 확인해 주세요.',
-      invalid_phone: '휴대폰 번호 형식이 맞지 않습니다. 국가번호(+82)까지 넣어 주세요.',
+      invalid_phone: '휴대폰 번호를 010-1234-5678 처럼 넣어 주세요. 국내 휴대폰 번호만 받습니다.',
+      phone_in_use: '이 번호는 다른 계정에 등록돼 있습니다. 관리자에게 문의해 주세요.',
+      reauth_required: '보안을 위해 다시 로그인한 뒤 번호를 등록해 주세요. 로그인한 지 10분이 지났습니다.',
       invalid_body: '넣은 내용을 다시 확인해 주세요.',
       verify_failed: '코드가 맞지 않거나 시간이 지났습니다. 코드를 다시 받아 주세요.',
       unauthorized: '로그인 정보가 맞지 않습니다. 다시 시도해 주세요.',
@@ -96,6 +108,8 @@ export const ko: AuthLabels = {
 
       // 기다렸다 다시 하면 되는 것
       send_failed: '보내지 못했습니다. 잠시 뒤에 다시 시도해 주세요.',
+      sms_unavailable: '지금은 문자를 보낼 수 없습니다. 이메일로 로그인하거나 잠시 뒤에 다시 시도해 주세요.',
+      sms_daily_limit: '오늘 보낼 수 있는 문자를 모두 썼습니다. 이메일로 로그인하거나 관리자에게 문의해 주세요.',
       create_failed: '로그인 링크를 만들지 못했습니다. 잠시 뒤에 다시 시도해 주세요.',
       session_failed: '로그인을 마치지 못했습니다. 잠시 뒤에 다시 시도해 주세요.',
       auth_failed: '로그인을 마치지 못했습니다. 잠시 뒤에 다시 시도해 주세요.',
@@ -108,6 +122,8 @@ export const ko: AuthLabels = {
       // 사람이 아니라 앱 설정이 잘못된 것 — 사용자가 할 수 있는 일이 없으므로
       // 무엇을 하라고 하지 않고, 알릴 곳을 알려 준다.
       publishable_key_required: '이 앱의 로그인 설정이 올바르지 않습니다. 서비스 담당자에게 알려 주세요.',
+      method_disabled: '이 앱에서는 이 방법으로 로그인할 수 없습니다. 다른 방법을 써 주세요.',
+      policy_unavailable: '로그인 설정을 읽지 못했습니다. 잠시 뒤에 다시 시도해 주세요.',
       redirect_not_allowed: '돌아올 주소가 허용돼 있지 않습니다. 서비스 담당자에게 알려 주세요.',
       invalid_session_data: '로그인 과정이 끊겼습니다. 처음부터 다시 시도해 주세요.',
     },
