@@ -38,9 +38,10 @@ export default function SignInPage() {
 | `<OrganizationSwitcher />` | Dropdown for switching between organizations. |
 | `<OrganizationProfile />` | Organization settings (name, logo, branding). |
 | `<MFAChallenge />` | Step-up MFA prompt during sign-in. |
+| `<PasswordChange />` | Choose a new password (after a temporary one, or right after sign-up). |
 | `<MFAEnroll />` | Enroll TOTP / SMS / email factors. |
 | `<PasskeyManager />` | List, add, and remove WebAuthn credentials. |
-| `<ProfileManager />` | Manage identifiers (email/phone/username). |
+| `<ProfileManager />` | Manage identifiers (email/phone/username) and the password. |
 
 Primitives are also exported for custom flows:
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { MockProvider, useEmailOTP } from '@wegooli/identity-react';
 import { SignUp } from './SignUp';
 
@@ -52,5 +52,66 @@ describe('가입 화면은 「가입」이라고 직접 말한다', () => {
     // PKCE 값을 만든 뒤에 이동한다 (비동기)
     await waitFor(() => expect(assigned).toMatch(/\/api\/auth\/social\/google\/start\?/));
     expect(new URL(assigned, 'https://x').searchParams.get('intent')).toBe('sign-up');
+  });
+});
+
+describe('가입 직후 비밀번호 정하기', () => {
+  const verify = vi.fn(async () => ({ status: 'ok' as const, redirectUrl: '/welcome' }));
+
+  beforeEach(() => {
+    verify.mockClear();
+    vi.mocked(useEmailOTP).mockImplementation(() => ({
+      send: vi.fn(async () => undefined),
+      verify,
+      isLoading: false,
+      error: null,
+    }));
+  });
+
+  async function verifyCode() {
+    fireEvent.change(screen.getByLabelText('이메일 주소'), { target: { value: 'new@example.com' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /계속/ }));
+    });
+    fireEvent.change(screen.getByLabelText('일회용 코드'), { target: { value: '123456' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /확인/ }));
+    });
+  }
+
+  it('비밀번호를 받지 않는 앱은 예전처럼 코드 확인으로 끝난다', async () => {
+    render(<MockProvider><SignUp authPolicy={{ ...POLICY, allowedOauthProviders: [] }} /></MockProvider>);
+    await verifyCode();
+    expect(verify).toHaveBeenCalledWith('new@example.com', '123456');
+    expect(screen.queryByText('비밀번호 정하기')).toBeNull();
+  });
+
+  it('가입 때 필수면 코드 확인 다음에 비밀번호를 정하게 하고, 건너뛸 수 없다', async () => {
+    render(
+      <MockProvider>
+        <SignUp
+          authPolicy={{ ...POLICY, allowedOauthProviders: [], allowPassword: true, passwordRequiredAtSignup: true }}
+        />
+      </MockProvider>,
+    );
+    await verifyCode();
+    // 이동을 미뤄야 비밀번호 단계를 그릴 수 있다
+    expect(verify).toHaveBeenCalledWith('new@example.com', '123456', { redirect: false });
+    expect(assigned).toBe('');
+    expect(screen.getByText('비밀번호 정하기')).toBeDefined();
+    expect(screen.queryByRole('button', { name: '건너뛰기' })).toBeNull();
+  });
+
+  it('필수가 아니면 건너뛸 수 있고, 건너뛰면 서버가 준 곳으로 간다', async () => {
+    const onSuccess = vi.fn();
+    render(
+      <MockProvider>
+        <SignUp authPolicy={{ ...POLICY, allowedOauthProviders: [], allowPassword: true }} onSuccess={onSuccess} />
+      </MockProvider>,
+    );
+    await verifyCode();
+    fireEvent.click(screen.getByRole('button', { name: '건너뛰기' }));
+    expect(assigned).toBe('/welcome');
+    expect(onSuccess).toHaveBeenCalled();
   });
 });

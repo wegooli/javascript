@@ -13,6 +13,7 @@ export type {
   SignInLabels,
   SignUpLabels,
   MFALabels,
+  PasswordLabels,
   AuthErrorLabels,
 } from './types';
 export { ko, en };
@@ -55,6 +56,7 @@ export function mergeLabels(base: AuthLabels, overrides?: PartialAuthLabels): Au
     signIn: { ...base.signIn, ...rest.signIn },
     signUp: { ...base.signUp, ...rest.signUp },
     mfa: { ...base.mfa, ...rest.mfa },
+    password: { ...base.password, ...rest.password },
   };
   if (errorOverrides) {
     merged.errors = {

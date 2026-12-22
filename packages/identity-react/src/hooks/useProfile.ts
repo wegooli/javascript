@@ -7,6 +7,8 @@ export interface ProfileIdentifiers {
   phoneNumber: string;
   username: string;
   displayName: string;
+  /** 비밀번호를 정해 두었는가. 비밀번호를 모르는 옛 서버에서는 오지 않는다. */
+  hasPassword?: boolean;
 }
 
 export type ProfileIdentifierKind = 'email' | 'phone' | 'username';
@@ -32,6 +34,14 @@ export interface UseProfileReturn {
 
   /** Remove an identifier. Server refuses to remove the user's last one. */
   removeIdentifier: (kind: ProfileIdentifierKind) => Promise<void>;
+
+  /**
+   * 비밀번호를 정하거나 바꾼다. 로그인한 지 10분이 지났으면 지금 비밀번호가
+   * 있어야 한다(없으면 `reauth_required`). 성공하면 다른 기기의 로그인은 끝난다.
+   */
+  setPassword: (newPassword: string, currentPassword?: string) => Promise<void>;
+  /** 비밀번호를 지운다. 다른 로그인 수단이 없으면 `last_sign_in_method` 로 거절된다. */
+  removePassword: () => Promise<void>;
 }
 
 /**
@@ -121,6 +131,27 @@ export function useProfile(): UseProfileReturn {
     [wrap, refresh],
   );
 
+  const setPassword = useCallback(
+    (newPassword: string, currentPassword?: string) =>
+      wrap(async () => {
+        await bffClient.put(
+          '/api/auth/profile/password',
+          currentPassword ? { newPassword, currentPassword } : { newPassword },
+        );
+        await refresh();
+      }),
+    [wrap, refresh],
+  );
+
+  const removePassword = useCallback(
+    () =>
+      wrap(async () => {
+        await bffClient.delete('/api/auth/profile/password');
+        await refresh();
+      }),
+    [wrap, refresh],
+  );
+
   return {
     profile,
     isLoading,
@@ -133,5 +164,7 @@ export function useProfile(): UseProfileReturn {
     setUsername,
     setDisplayName,
     removeIdentifier,
+    setPassword,
+    removePassword,
   };
 }

@@ -63,6 +63,7 @@ function IdentityProviderInner({
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [authPolicy, setAuthPolicy] = useState<OrgAuthPolicy | null>(null);
   const [mfaPending, setMfaPending] = useState(false);
+  const [passwordChangePending, setPasswordChangePending] = useState(false);
 
   useEffect(() => {
     configureBffClient(bffBaseUrl, publishableKey, signInUrl);
@@ -82,6 +83,7 @@ function IdentityProviderInner({
       setActiveOrganization(null);
       setMemberships([]);
       setMfaPending(false);
+      setPasswordChangePending(false);
     };
 
     // `markLoaded` is true only for the first load. `attempt` counts retries
@@ -101,6 +103,7 @@ function IdentityProviderInner({
           setActiveOrganization(data.activeOrganization ?? null);
           setMemberships(data.memberships ?? []);
           setMfaPending(Boolean(data.mfaPending));
+          setPasswordChangePending(Boolean(data.passwordChangePending));
           setIsSignedIn(data.user !== null || data.platformUser !== null);
           if (markLoaded) setIsLoaded(true);
         })
@@ -190,6 +193,7 @@ function IdentityProviderInner({
     setActiveOrganization(null);
     setMemberships([]);
     setMfaPending(false);
+    setPasswordChangePending(false);
     const target = readSignInUrl();
     if (typeof window !== 'undefined' && target) {
       window.location.href = target;
@@ -223,6 +227,7 @@ function IdentityProviderInner({
     memberships,
     authPolicy,
     mfaPending,
+    passwordChangePending,
     getToken,
     signOut,
   };

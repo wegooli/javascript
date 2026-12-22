@@ -104,6 +104,16 @@ function authHeaders(): Record<string, string> {
 
 async function handleResponse<T>(res: Response): Promise<T> {
   if (res.status === 401) {
+    const text = await res.text().catch(() => '');
+    // 비밀번호 로그인이 틀렸다는 답도 401 이다. 세션이 끊긴 것이 아니므로
+    // 토큰을 지우거나 로그인 화면으로 보내지 않는다 — 보내면 지금 보고 있는
+    // 로그인 화면이 새로 고쳐지면서 오류 문장이 사라진다.
+    if (parseErrorBody(text).code === 'invalid_credentials') {
+      throw new IdentityError(`BFF request failed (401): ${text}`, {
+        code: 'invalid_credentials',
+        status: 401,
+      });
+    }
     // Clear the (now-stale) bearer token alongside the cookie redirect — the
     // BFF will issue a fresh one when the user signs in again.
     clearAccessToken();

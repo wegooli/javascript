@@ -43,6 +43,9 @@ export type { UsePasskeyReturn, PasskeyCredential } from './hooks/usePasskey';
 export { usePhoneOTP } from './hooks/usePhoneOTP';
 export type { UsePhoneOTPReturn } from './hooks/usePhoneOTP';
 
+export { usePassword } from './hooks/usePassword';
+export type { UsePasswordReturn } from './hooks/usePassword';
+
 export { useProfile } from './hooks/useProfile';
 export type { UseProfileReturn, ProfileIdentifiers, ProfileIdentifierKind } from './hooks/useProfile';
 

@@ -72,6 +72,47 @@ export const ko: AuthLabels = {
     submit: '확인',
   },
 
+  password: {
+    passwordLabel: '비밀번호',
+    identifierLabel: '이메일 또는 아이디',
+    switchToPassword: '비밀번호로 로그인',
+    switchToCode: '코드로 받기',
+    submit: '로그인',
+    forgotLink: '비밀번호를 잊으셨나요?',
+    forgotTitle: '임시 비밀번호 받기',
+    forgotDescription: '계정에 등록된 이메일이나 휴대폰으로 임시 비밀번호를 보내 드립니다.',
+    channelLabel: '받을 곳',
+    channelEmail: '이메일',
+    channelSms: '문자',
+    forgotSubmit: '임시 비밀번호 보내기',
+    forgotBack: '비밀번호 넣기로 돌아가기',
+    temporarySent:
+      '등록된 계정이라면 임시 비밀번호를 보냈습니다. 30분 안에 그것으로 로그인한 뒤 새 비밀번호를 정해 주세요.',
+    changeTitle: '새 비밀번호 정하기',
+    changeDescription: '임시 비밀번호로 로그인했습니다. 계속하려면 새 비밀번호를 정해 주세요.',
+    setupTitle: '비밀번호 정하기',
+    setupDescription: '다음부터 이 비밀번호로도 로그인할 수 있습니다.',
+    newPasswordLabel: '새 비밀번호',
+    confirmPasswordLabel: '새 비밀번호 확인',
+    currentPasswordLabel: '지금 비밀번호',
+    currentPasswordHint: '로그인한 지 10분이 안 됐다면 비워 둬도 됩니다.',
+    lengthHint: (count, min) => `${min}자 이상 넣어 주세요. 지금 ${count}자입니다.`,
+    tooShort: (min) => `비밀번호는 ${min}자 이상이어야 합니다.`,
+    mismatch: '두 비밀번호가 서로 다릅니다. 같은 비밀번호를 한 번 더 넣어 주세요.',
+    save: '비밀번호 저장',
+    skip: '건너뛰기',
+    cancel: '취소',
+    sectionTitle: '비밀번호',
+    sectionDescriptionNone: '비밀번호를 정하면 코드를 받지 않고도 로그인할 수 있습니다.',
+    sectionDescriptionSet: '비밀번호를 바꾸면 다른 기기의 로그인은 모두 끝납니다.',
+    setAction: '비밀번호 설정',
+    changeAction: '비밀번호 바꾸기',
+    removeAction: '비밀번호 지우기',
+    removeConfirm: '비밀번호를 지울까요? 이메일이나 문자 코드로는 계속 로그인할 수 있습니다.',
+    saved: '비밀번호를 저장했습니다.',
+    removed: '비밀번호를 지웠습니다.',
+  },
+
   errors: {
     fallback: '문제가 생겼습니다. 잠시 뒤에 다시 시도해 주세요.',
     rateLimited: (seconds) => {
@@ -88,10 +129,21 @@ export const ko: AuthLabels = {
       invalid_email: '이메일 주소 형식이 맞지 않습니다. 다시 확인해 주세요.',
       invalid_phone: '휴대폰 번호를 010-1234-5678 처럼 넣어 주세요. 국내 휴대폰 번호만 받습니다.',
       phone_in_use: '이 번호는 다른 계정에 등록돼 있습니다. 관리자에게 문의해 주세요.',
-      reauth_required: '보안을 위해 다시 로그인한 뒤 번호를 등록해 주세요. 로그인한 지 10분이 지났습니다.',
+      reauth_required: '로그인한 지 10분이 지났습니다. 보안을 위해 다시 로그인한 뒤 진행해 주세요.',
       invalid_body: '넣은 내용을 다시 확인해 주세요.',
       verify_failed: '코드가 맞지 않거나 시간이 지났습니다. 코드를 다시 받아 주세요.',
       unauthorized: '로그인 정보가 맞지 않습니다. 다시 시도해 주세요.',
+
+      // 비밀번호 — 틀린 이유(없는 계정 · 틀린 비밀번호 · 너무 많이 틀림)는 서버가
+      // 일부러 나누지 않는다. 나누면 누가 가입했는지 드러난다.
+      invalid_credentials: '아이디 또는 비밀번호가 맞지 않습니다.',
+      password_too_short: '비밀번호는 10자 이상이어야 합니다.',
+      password_too_long: '비밀번호는 128자까지 넣을 수 있습니다.',
+      password_too_common: '너무 흔한 비밀번호입니다. 남이 짐작하기 어려운 것으로 정해 주세요.',
+      password_same_as_account: '이메일 주소와 같은 비밀번호는 쓸 수 없습니다. 다른 것으로 정해 주세요.',
+      current_password_invalid: '지금 비밀번호가 맞지 않습니다. 다시 확인해 주세요.',
+      password_change_required: '새 비밀번호를 먼저 정해 주세요.',
+      last_sign_in_method: '비밀번호가 유일한 로그인 방법이라 지울 수 없습니다. 이메일이나 휴대폰 번호를 먼저 등록해 주세요.',
 
       // 매직링크 — 한 번 쓰면 끝나는 링크라 "이미 썼다"가 가장 흔하다
       invalid_token: '이 링크는 이미 썼거나 시간이 지났습니다. 링크를 다시 받아 주세요.',
@@ -117,6 +169,9 @@ export const ko: AuthLabels = {
       register_failed: '등록하지 못했습니다. 잠시 뒤에 다시 시도해 주세요.',
       network_error: '연결하지 못했습니다. 인터넷 상태를 확인하고 다시 시도해 주세요.',
       session_expired: '로그인이 풀렸습니다. 다시 로그인해 주세요.',
+      password_unavailable: '지금은 비밀번호로 로그인할 수 없습니다. 코드로 로그인하거나 잠시 뒤에 다시 시도해 주세요.',
+      password_busy: '사람이 많아 처리하지 못했습니다. 잠시 뒤에 다시 시도해 주세요.',
+      mfa_unavailable: '로그인을 마치지 못했습니다. 잠시 뒤에 다시 시도해 주세요.',
       crypto_unavailable: '이 브라우저에서는 로그인을 시작할 수 없습니다. 최신 브라우저에서 다시 시도해 주세요.',
 
       // 사람이 아니라 앱 설정이 잘못된 것 — 사용자가 할 수 있는 일이 없으므로

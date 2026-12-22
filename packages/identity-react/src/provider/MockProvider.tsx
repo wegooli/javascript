@@ -58,6 +58,7 @@ export function MockProvider({
     memberships: [],
     authPolicy: null,
     mfaPending: false,
+    passwordChangePending: false,
     getToken: async () => 'mock-token',
     signOut: async () => {
       // no-op in mock mode

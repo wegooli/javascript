@@ -78,6 +78,7 @@ export function Header() {
 | `useEmailOTP()` | Send/verify email OTP. |
 | `usePhoneOTP()` | Send/verify SMS OTP. |
 | `useMagicLink()` | Request/consume magic link. |
+| `usePassword()` | Password sign-in, temporary password, set/remove password. |
 | `useMFA()` | List, enroll, and verify MFA factors. |
 | `usePasskey()` | WebAuthn (FIDO2) enrollment and assertion. |
 | `useProfile()` | Update user profile and identifiers. |

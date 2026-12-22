@@ -1,25 +1,27 @@
-import React, { useEffect, useState } from 'react';
-import { useProfile } from '@wegooli/identity-react';
+import React, { useContext, useEffect, useState } from 'react';
+import { useProfile, IdentityContext } from '@wegooli/identity-react';
 import type { AuthLocale } from '@wegooli/identity-types';
 import { Button } from '../../primitives/Button';
 import { Input } from '../../primitives/Input';
 import { describeError, errorCode, useAuthLabels } from '../../i18n';
+import { PASSWORD_MIN_LENGTH } from '../PasswordChange/PasswordChange';
 import type { AuthLabels, PartialAuthLabels } from '../../i18n/types';
 
-export type ProfileSection = 'displayName' | 'email' | 'phone' | 'username';
+export type ProfileSection = 'displayName' | 'email' | 'phone' | 'username' | 'password';
 
 export interface ProfileManagerProps {
   /** Tailwind className for the outer container. */
   className?: string;
   /**
-   * 보여 줄 칸과 차례. 기본은 넷 다. 「내 정보」에서 휴대폰 번호 등록만
-   * 받고 싶은 앱은 `['phone']` 을 넘긴다.
+   * 보여 줄 칸과 차례. 기본은 넷 다 — 앱이 비밀번호 로그인을 받으면
+   * (`authPolicy.allowPassword`) 맨 끝에 `'password'` 가 붙는다. 「내 정보」에서
+   * 휴대폰 번호 등록만 받고 싶은 앱은 `['phone']` 을 넘긴다.
    */
   sections?: ProfileSection[];
   locale?: AuthLocale;
   labels?: PartialAuthLabels;
   /**
-   * 번호 등록 · 변경은 로그인한 지 10분 안에만 된다(서버 규칙). 그보다 오래된
+   * 번호 등록 · 변경과 비밀번호 정하기는 로그인한 지 10분 안에만 된다(서버 규칙). 그보다 오래된
    * 화면에서 시도하면 `reauth_required` 가 온다. 이 함수를 주면 오류 옆에
    * 「다시 로그인」 버튼이 생긴다. 보통 로그아웃 뒤 로그인 화면으로 보낸다.
    */
@@ -37,12 +39,15 @@ const RESEND_SECONDS = 60;
  */
 export function ProfileManager({
   className,
-  sections = ALL_SECTIONS,
+  sections: sectionsProp,
   locale,
   labels,
   onReauthRequired,
 }: ProfileManagerProps): React.ReactElement {
   const L = useAuthLabels(locale, labels);
+  // 제공자 밖에서도 그려질 수 있어 useIdentityContext(없으면 던진다) 대신 직접 읽는다.
+  const allowPassword = Boolean(useContext(IdentityContext)?.authPolicy?.allowPassword);
+  const sections = sectionsProp ?? (allowPassword ? [...ALL_SECTIONS, 'password' as const] : ALL_SECTIONS);
   const {
     profile,
     isLoading,
@@ -55,6 +60,8 @@ export function ProfileManager({
     setUsername,
     setDisplayName,
     removeIdentifier,
+    setPassword,
+    removePassword,
   } = useProfile();
 
   useEffect(() => {
@@ -132,6 +139,17 @@ export function ProfileManager({
                 currentValue={profile.username}
                 onSave={setUsername}
                 onRemove={() => removeIdentifier('username')}
+                loading={isLoading}
+              />
+            );
+          case 'password':
+            return (
+              <PasswordSection
+                key={section}
+                labels={L}
+                hasPassword={Boolean(profile.hasPassword)}
+                onSave={setPassword}
+                onRemove={removePassword}
                 loading={isLoading}
               />
             );
@@ -414,6 +432,153 @@ function UsernameSection({
           {currentValue ? 'Change' : 'Add'}
         </Button>
       </div>
+    </Section>
+  );
+}
+
+function PasswordSection({
+  labels: L,
+  hasPassword,
+  onSave,
+  onRemove,
+  loading,
+}: {
+  labels: AuthLabels;
+  hasPassword: boolean;
+  onSave: (newPassword: string, currentPassword?: string) => Promise<void>;
+  onRemove: () => Promise<void>;
+  loading: boolean;
+}): React.ReactElement {
+  const [open, setOpen] = useState(false);
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const reset = () => {
+    setOpen(false);
+    setCurrent('');
+    setNext('');
+    setConfirm('');
+    setLocalError(null);
+  };
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (next.length < PASSWORD_MIN_LENGTH) {
+      setLocalError(L.password.tooShort(PASSWORD_MIN_LENGTH));
+      return;
+    }
+    if (next !== confirm) {
+      setLocalError(L.password.mismatch);
+      return;
+    }
+    setLocalError(null);
+    try {
+      await onSave(next, hasPassword && current ? current : undefined);
+    } catch {
+      // 위의 배너가 오류를 보여 준다(다시 로그인이 필요하면 버튼도).
+      return;
+    }
+    reset();
+    setNotice(L.password.saved);
+  };
+
+  const remove = async () => {
+    if (!confirm_(L.password.removeConfirm)) return;
+    try {
+      await onRemove();
+    } catch {
+      return;
+    }
+    reset();
+    setNotice(L.password.removed);
+  };
+
+  return (
+    <Section
+      title={L.password.sectionTitle}
+      description={hasPassword ? L.password.sectionDescriptionSet : L.password.sectionDescriptionNone}
+    >
+      {notice && (
+        <p role="status" className="text-xs text-green-700">
+          {notice}
+        </p>
+      )}
+      {!open ? (
+        <div className="flex items-center gap-2">
+          <Button
+            onClick={() => {
+              setNotice(null);
+              setOpen(true);
+            }}
+            disabled={loading}
+          >
+            {hasPassword ? L.password.changeAction : L.password.setAction}
+          </Button>
+          {hasPassword && (
+            <button
+              type="button"
+              onClick={() => void remove()}
+              disabled={loading}
+              className="text-xs text-red-600 hover:text-red-800"
+            >
+              {L.password.removeAction}
+            </button>
+          )}
+        </div>
+      ) : (
+        <form onSubmit={(e) => void save(e)} className="space-y-3" noValidate>
+          {hasPassword && (
+            <div className="space-y-1">
+              <Input
+                label={L.password.currentPasswordLabel}
+                type="password"
+                autoComplete="current-password"
+                value={current}
+                onChange={(e) => setCurrent(e.target.value)}
+              />
+              <p className="text-xs text-neutral-500">{L.password.currentPasswordHint}</p>
+            </div>
+          )}
+          <div className="space-y-1">
+            <Input
+              label={L.password.newPasswordLabel}
+              type="password"
+              autoComplete="new-password"
+              value={next}
+              onChange={(e) => setNext(e.target.value)}
+            />
+            <p
+              aria-live="polite"
+              className={`text-xs ${next.length >= PASSWORD_MIN_LENGTH ? 'text-green-700' : 'text-neutral-500'}`}
+            >
+              {L.password.lengthHint(next.length, PASSWORD_MIN_LENGTH)}
+            </p>
+          </div>
+          <Input
+            label={L.password.confirmPasswordLabel}
+            type="password"
+            autoComplete="new-password"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+          />
+          {localError && (
+            <p role="alert" data-error-code="client_validation" className="text-xs text-red-600">
+              {localError}
+            </p>
+          )}
+          <div className="flex items-center gap-2">
+            <Button type="submit" disabled={!next || !confirm || loading} loading={loading}>
+              {L.password.save}
+            </Button>
+            <button type="button" onClick={reset} className="text-xs text-neutral-500 hover:text-neutral-700">
+              {L.password.cancel}
+            </button>
+          </div>
+        </form>
+      )}
     </Section>
   );
 }

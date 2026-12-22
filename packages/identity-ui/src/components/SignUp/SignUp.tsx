@@ -17,6 +17,7 @@ import { ArrowRightIcon } from '../../primitives/icons';
 import { Card } from '../../primitives/Card';
 import { ErrorBanner } from '../../primitives/ErrorBanner';
 import { resolveRedirect, providerDisplayName } from '../SignIn/SignIn';
+import { PasswordChange } from '../PasswordChange/PasswordChange';
 import { useAuthLabels } from '../../i18n';
 import type { LocalizableProps } from '../../i18n/types';
 
@@ -63,7 +64,13 @@ export function SignUp({
   const L = useAuthLabels(locale, labelOverrides, authPolicy);
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
-  const [step, setStep] = useState<'email' | 'otp'>('email');
+  const [step, setStep] = useState<'email' | 'otp' | 'password'>('email');
+  // 코드 확인으로 계정이 생긴 뒤, 비밀번호를 정하고 나서 갈 곳.
+  const [afterPassword, setAfterPassword] = useState('/');
+  // 비밀번호 로그인을 받는 앱이면 코드 확인 다음에 비밀번호를 정하게 한다.
+  // 앱이 「가입 때 필수」로 두지 않았으면 건너뛸 수 있다(설계안 46번 13장 3번).
+  const offerPassword = Boolean(authPolicy.allowPassword);
+  const passwordRequired = offerPassword && Boolean(authPolicy.passwordRequiredAtSignup);
 
   const customProviders = authPolicy.customProviders ?? [];
   const isLoading = ssoLoading || otpLoading;
@@ -77,7 +84,20 @@ export function SignUp({
   }
   async function handleOtpSubmit(e: React.FormEvent): Promise<void> {
     e.preventDefault();
-    await verifyOTP(email, otp);
+    if (!offerPassword) {
+      await verifyOTP(email, otp);
+      onSuccess?.();
+      return;
+    }
+    // 바로 이동하지 않는다 — 막 열린 세션(10분 안)이라 지금 비밀번호 없이
+    // 비밀번호를 정할 수 있다.
+    const res = await verifyOTP(email, otp, { redirect: false });
+    setAfterPassword(res?.redirectUrl || '/');
+    setStep('password');
+  }
+
+  function skipPassword(): void {
+    if (typeof window !== 'undefined') window.location.href = afterPassword;
     onSuccess?.();
   }
   async function handlePasskey(): Promise<void> {
@@ -124,7 +144,19 @@ export function SignUp({
       ? <div style={{ display: 'contents', ...brandStyle }}>{node}</div>
       : node;
 
-  const inner = (
+  const inner = step === 'password' ? (
+    <div style={{ fontFamily: appearance?.variables?.fontFamily }}>
+      <PasswordChange
+        bare
+        purpose="sign-up"
+        redirectUrl={afterPassword}
+        onSuccess={onSuccess}
+        onSkip={passwordRequired ? undefined : skipPassword}
+        locale={locale}
+        labels={labelOverrides}
+      />
+    </div>
+  ) : (
     <div className="space-y-4" style={{ fontFamily: appearance?.variables?.fontFamily }}>
       <ErrorBanner error={error} labels={L} />
 

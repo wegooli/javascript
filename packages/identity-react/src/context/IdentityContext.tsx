@@ -47,6 +47,12 @@ export interface IdentityContextValue {
    * flips back to false.
    */
   mfaPending: boolean;
+  /**
+   * 임시 비밀번호로 들어온 세션. 새 비밀번호를 정하기 전에는 다른 일을 할 수
+   * 없다(서버가 403 `password_change_required` 로 막는다). `<SignIn>` 이 이
+   * 값을 보고 새 비밀번호 화면을 그린다.
+   */
+  passwordChangePending: boolean;
   getToken: () => Promise<string | null>;
   signOut: () => Promise<void>;
 }

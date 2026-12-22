@@ -22,6 +22,7 @@ export interface AuthLabels {
   signIn: SignInLabels;
   signUp: SignUpLabels;
   mfa: MFALabels;
+  password: PasswordLabels;
   errors: AuthErrorLabels;
 }
 
@@ -89,6 +90,59 @@ export interface MFALabels {
   prompt: (target: React.ReactNode | null) => React.ReactNode;
   codeLabel: string;
   submit: string;
+}
+
+/** 비밀번호 로그인 · 임시 비밀번호 · 새 비밀번호 · 내 정보의 비밀번호 칸. */
+export interface PasswordLabels {
+  passwordLabel: string;
+  /** 이메일 탭인데 사용자 이름으로도 들어올 수 있는 앱의 아이디 칸. */
+  identifierLabel: string;
+  /** 아이디 칸 아래의 전환 버튼. 코드 로그인 ↔ 비밀번호 로그인. */
+  switchToPassword: string;
+  switchToCode: string;
+  submit: string;
+  forgotLink: string;
+  forgotTitle: string;
+  forgotDescription: string;
+  /** 임시 비밀번호를 받을 곳 고르기. */
+  channelLabel: string;
+  channelEmail: string;
+  channelSms: string;
+  forgotSubmit: string;
+  forgotBack: string;
+  /**
+   * 임시 비밀번호를 요청한 뒤의 안내. 서버는 계정이 있든 없든 같은 답을
+   * 주므로 「보냈습니다」라고 단정하지 않는다.
+   */
+  temporarySent: string;
+  /** 임시 비밀번호로 들어온 뒤 새 비밀번호를 정하는 화면. */
+  changeTitle: string;
+  changeDescription: string;
+  /** 가입 직후 비밀번호를 정하는 화면. */
+  setupTitle: string;
+  setupDescription: string;
+  newPasswordLabel: string;
+  confirmPasswordLabel: string;
+  currentPasswordLabel: string;
+  /** 내 정보에서 바꿀 때 지금 비밀번호 칸 아래 안내. */
+  currentPasswordHint: string;
+  /** 입력하는 동안 보이는 길이 안내. count 는 지금 넣은 글자 수. */
+  lengthHint: (count: number, min: number) => string;
+  tooShort: (min: number) => string;
+  mismatch: string;
+  save: string;
+  skip: string;
+  cancel: string;
+  /** 내 정보의 비밀번호 칸. */
+  sectionTitle: string;
+  sectionDescriptionNone: string;
+  sectionDescriptionSet: string;
+  setAction: string;
+  changeAction: string;
+  removeAction: string;
+  removeConfirm: string;
+  saved: string;
+  removed: string;
 }
 
 export interface AuthErrorLabels {

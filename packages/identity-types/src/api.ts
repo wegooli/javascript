@@ -40,6 +40,11 @@ export interface MeResponse {
   activeOrganization?: CustomerOrganization | null;
   /** TRUE when primary auth succeeded but the user must still complete MFA. */
   mfaPending?: boolean;
+  /**
+   * 임시 비밀번호로 들어온 세션. 새 비밀번호를 정하기 전에는 비밀번호 정하기 ·
+   * 로그아웃 · 이 조회 말고는 아무것도 할 수 없고, 그동안 `user` 는 null 이다.
+   */
+  passwordChangePending?: boolean;
 }
 
 export interface SignInRequest {
@@ -128,6 +133,13 @@ export interface OrgAuthPolicy {
   allowedIdentifierKinds?: IdentifierKind[];
   /** Default tab/field shown when multiple kinds are allowed. */
   primaryIdentifierKind?: IdentifierKind;
+  /** 비밀번호 로그인을 받는다. 켜져 있으면 SignIn 에 비밀번호 칸과 「비밀번호 찾기」가 생긴다. */
+  allowPassword?: boolean;
+  /**
+   * 가입할 때 비밀번호를 꼭 정하게 한다. 꺼져 있으면(비밀번호 로그인은 켜진 채)
+   * 가입 화면이 비밀번호 정하기를 「건너뛰기」 할 수 있게 보여 준다.
+   */
+  passwordRequiredAtSignup?: boolean;
 }
 
 export interface MagicLinkSendRequest {
@@ -188,6 +200,41 @@ export interface EmailOTPVerifyResponse {
    * the customer app's own backend can attach Authorization: Bearer.
    */
   access_token?: string;
+}
+
+// ---------------------------------------------------------------------------
+// 비밀번호 로그인 (설계안 46번)
+
+export interface PasswordSignInRequest {
+  /** 이메일, 휴대폰 번호(어떤 모양이든) 또는 사용자 이름. 320자까지. */
+  identifier: string;
+  password: string;
+}
+
+export interface PasswordSignInResponse {
+  status: 'ok';
+  redirectUrl: string;
+  /**
+   * 2단계 인증이 더 남았는가. `challenge` 는 인증 앱 확인, `enroll` 은 인증 앱
+   * 등록을 마쳐야 로그인이 끝난다.
+   */
+  mfaState: 'complete' | 'challenge' | 'enroll';
+  /** 임시 비밀번호로 들어왔다. 새 비밀번호를 정해야 세션이 풀린다. */
+  passwordChangeRequired: boolean;
+  access_token?: string;
+}
+
+export type TemporaryPasswordChannel = 'email' | 'sms';
+
+export interface TemporaryPasswordRequest {
+  identifier: string;
+  channel: TemporaryPasswordChannel;
+}
+
+export interface SetPasswordRequest {
+  newPassword: string;
+  /** 로그인한 지 10분이 지난 세션에서 바꿀 때만 필요하다. 임시 비밀번호 세션은 필요 없다. */
+  currentPassword?: string;
 }
 
 // ---------------------------------------------------------------------------
