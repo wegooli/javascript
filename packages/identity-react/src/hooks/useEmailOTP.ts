@@ -6,8 +6,12 @@ import { toIdentityError } from '../api/errors';
 export interface UseEmailOTPReturn {
   /** Send a 6-digit code to the given email. */
   send: (email: string) => Promise<void>;
-  /** Verify the code; on success the BFF sets the session cookie and we navigate. */
-  verify: (email: string, code: string) => Promise<void>;
+  /**
+   * Verify the code; on success the BFF sets the session cookie and we navigate.
+   * `{ redirect: false }` 이면 이동하지 않고 서버 답을 돌려준다 — 가입 화면이
+   * 코드 확인 다음에 비밀번호를 정하게 할 때 쓴다.
+   */
+  verify: (email: string, code: string, opts?: { redirect?: boolean }) => Promise<EmailOTPVerifyResponse>;
   isLoading: boolean;
   error: Error | null;
 }
@@ -38,7 +42,11 @@ export function useEmailOTP(opts?: { intent?: 'sign-in' | 'sign-up' }): UseEmail
     }
   }, [intent]);
 
-  const verify = useCallback(async (email: string, code: string): Promise<void> => {
+  const verify = useCallback(async (
+    email: string,
+    code: string,
+    opts?: { redirect?: boolean },
+  ): Promise<EmailOTPVerifyResponse> => {
     setIsLoading(true);
     setError(null);
     try {
@@ -52,9 +60,10 @@ export function useEmailOTP(opts?: { intent?: 'sign-in' | 'sign-up' }): UseEmail
       if (res.access_token) {
         writeAccessToken(res.access_token);
       }
-      if (typeof window !== 'undefined' && res.redirectUrl) {
+      if (opts?.redirect !== false && typeof window !== 'undefined' && res.redirectUrl) {
         window.location.href = res.redirectUrl;
       }
+      return res;
     } catch (err) {
       const e = toIdentityError(err);
       setError(e);

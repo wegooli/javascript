@@ -38,15 +38,28 @@ export default function SignInPage() {
 | `<OrganizationSwitcher />` | Dropdown for switching between organizations. |
 | `<OrganizationProfile />` | Organization settings (name, logo, branding). |
 | `<MFAChallenge />` | Step-up MFA prompt during sign-in. |
+| `<PasswordChange />` | Choose a new password (after a temporary one, or right after sign-up). |
 | `<MFAEnroll />` | Enroll TOTP / SMS / email factors. |
 | `<PasskeyManager />` | List, add, and remove WebAuthn credentials. |
-| `<ProfileManager />` | Manage identifiers (email/phone/username). |
+| `<ProfileManager />` | Manage identifiers (email/phone/username) and the password. |
 
 Primitives are also exported for custom flows:
 
 ```ts
 import { Button, Input, Card, Divider, SocialButton, GoogleIcon } from '@wegooli/identity-ui';
 ```
+
+## Password sign-in
+
+Turn on 「비밀번호」 in the app's sign-in settings and the screens pick it up from the public policy (`allowPassword`):
+
+- `<SignIn />` offers a password field, 「비밀번호를 잊으셨나요?」 (temporary password), and the `<PasswordChange />` step after a temporary-password sign-in.
+- `<SignUp />` asks for a password right after the code is verified. With `passwordRequiredAtSignup` off there is a 「건너뛰기」 button.
+- `<ProfileManager />` adds a `'password'` section to its default list once the policy has loaded (`IdentityProvider` fetches it on mount with the publishable key, signed in or not). Pass `sections` to choose explicitly.
+
+**`passwordRequiredAtSignup` is a screen rule, not a server rule.** The account is created when the code is verified; the password is set by a second request. Someone who reloads or closes the tab on the password step ends up with an account and no password. They can still sign in with a code, so it is not a security hole, but do not assume every account has a password — check `useProfile().profile.hasPassword` if you need one.
+
+> **QR 코드와 CSP:** 인증 앱 등록 화면(`MFAEnroll`)은 QR 을 브라우저 안에서 `data:` 그림으로 만든다. 사이트의 CSP `img-src` 에 `data:` 가 없으면 그림 대신 「인증 앱에서 열기」 링크와 직접 입력용 키가 보인다.
 
 ## Styles
 

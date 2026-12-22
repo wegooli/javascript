@@ -1,10 +1,14 @@
-import React, { useEffect, useState } from 'react';
-import { useMFA } from '@wegooli/identity-react';
+import React, { useContext, useEffect, useState } from 'react';
+import QRCode from 'qrcode';
+import { useMFA, IdentityContext } from '@wegooli/identity-react';
 import { Button } from '../../primitives/Button';
 import { Input } from '../../primitives/Input';
 import { Card } from '../../primitives/Card';
+import { ErrorBanner } from '../../primitives/ErrorBanner';
+import { useAuthLabels } from '../../i18n';
+import type { LocalizableProps } from '../../i18n/types';
 
-export interface MFAEnrollProps {
+export interface MFAEnrollProps extends LocalizableProps {
   /** Called after the user successfully enrolls a factor. */
   onSuccess?: () => void;
   /** Bare = no card chrome. */
@@ -21,12 +25,21 @@ export interface MFAEnrollProps {
  * After confirm, the BFF auto-completes the session's MFA challenge so the
  * user doesn't have to enter another code immediately.
  */
-export function MFAEnroll({ onSuccess, bare = false, defaultLabel }: MFAEnrollProps): React.ReactElement {
+export function MFAEnroll({
+  onSuccess,
+  bare = false,
+  defaultLabel,
+  locale,
+  labels: labelOverrides,
+}: MFAEnrollProps): React.ReactElement {
+  const ctx = useContext(IdentityContext);
+  const L = useAuthLabels(locale, labelOverrides, ctx?.authPolicy);
   const { beginTOTP, confirmTOTP, isLoading, error } = useMFA();
   const [phase, setPhase] = useState<'idle' | 'show_qr' | 'confirm' | 'done'>('idle');
   const [enrollmentId, setEnrollmentId] = useState('');
   const [otpauthUrl, setOtpauthUrl] = useState('');
   const [secret, setSecret] = useState('');
+  const [qrDataUrl, setQrDataUrl] = useState('');
   const [code, setCode] = useState('');
   const [label, setLabel] = useState(defaultLabel ?? '');
 
@@ -48,81 +61,103 @@ export function MFAEnroll({ onSuccess, bare = false, defaultLabel }: MFAEnrollPr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // QR 은 이 브라우저 안에서 그린다. 전에는 otpauth 주소(비밀 키가 들어 있다)를
+  // 바깥 QR 서비스에 보내 그림을 받아 왔다 — 그 서비스가 이 사람의 2단계 인증
+  // 키를 알게 된다. 그리지 못하면 아래의 키 글자와 「인증 앱에서 열기」로 등록한다.
+  useEffect(() => {
+    if (!otpauthUrl) return;
+    let cancelled = false;
+    QRCode.toDataURL(otpauthUrl, { width: 192, margin: 1 })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [otpauthUrl]);
+
   async function submitCode(e: React.FormEvent) {
     e.preventDefault();
-    await confirmTOTP(enrollmentId, code);
+    try {
+      await confirmTOTP(enrollmentId, code);
+    } catch {
+      // 훅이 오류를 들고 있고, 배너가 보여 준다.
+      return;
+    }
     setPhase('done');
     onSuccess?.();
   }
 
-  // QR rendering: we use Google Charts as a zero-dep fallback so identity-ui
-  // doesn't have to ship a QR library. Production deployments behind strict
-  // CSPs can replace this with a self-hosted QR component — `secret` and
-  // `otpauthUrl` are exposed for that case.
-  const qrSrc = otpauthUrl
-    ? `https://api.qrserver.com/v1/create-qr-code/?size=192x192&data=${encodeURIComponent(otpauthUrl)}`
-    : '';
-
   const inner = (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold text-neutral-900">Set up two-factor authentication</h2>
-        <p className="text-sm text-neutral-600 mt-1">
-          Scan the QR code with your authenticator app (1Password, Google Authenticator, Authy…),
-          then enter the 6-digit code it shows.
-        </p>
+        <h2 className="text-lg font-semibold text-neutral-900">{L.mfa.enrollTitle}</h2>
+        <p className="text-sm text-neutral-600 mt-1">{L.mfa.enrollDescription}</p>
       </div>
 
-      {error && (
-        <div className="p-3 bg-red-50 text-red-700 rounded-md text-sm border border-red-100">
-          {error.message}
-        </div>
-      )}
+      <ErrorBanner error={error} labels={L} />
 
       {phase === 'show_qr' && (
         <>
           <div className="flex flex-col items-center gap-3 p-4 bg-neutral-50 rounded-md border border-neutral-200">
-            {qrSrc && <img src={qrSrc} alt="TOTP QR code" className="w-48 h-48" />}
-            <div className="text-xs text-neutral-500">
-              Can't scan? Enter this key manually:
-            </div>
+            {qrDataUrl ? (
+              <img
+                src={qrDataUrl}
+                alt={L.mfa.enrollQrAlt}
+                className="w-48 h-48"
+                // CSP 의 img-src 가 data: 를 막는 사이트에서는 그림이 안 뜬다.
+                // 그때는 아래의 「인증 앱에서 열기」 링크로 돌아간다.
+                onError={() => setQrDataUrl('')}
+              />
+            ) : (
+              <a href={otpauthUrl} className="text-sm font-medium underline text-neutral-700">
+                {L.mfa.enrollOpenInApp}
+              </a>
+            )}
+            <div className="text-xs text-neutral-500 text-center">{L.mfa.enrollManualKey}</div>
             <code className="text-xs font-mono bg-white px-2 py-1 rounded border border-neutral-200 break-all">
               {secret}
             </code>
           </div>
           <Button onClick={() => setPhase('confirm')} className="w-full">
-            I scanned the code →
+            {L.mfa.enrollScanned}
           </Button>
         </>
       )}
 
       {phase === 'confirm' && (
-        <form onSubmit={submitCode} className="space-y-4">
+        <form onSubmit={(e) => void submitCode(e)} className="space-y-4">
           <Input
-            label="Verification code"
+            label={L.mfa.enrollCodeLabel}
             type="text"
             inputMode="numeric"
             autoComplete="one-time-code"
             required
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-            placeholder="123456"
+            placeholder={L.common.otpPlaceholder}
           />
           <Input
-            label="Device label (optional)"
+            label={L.mfa.enrollDeviceLabel}
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder="Work iPhone"
+            placeholder={L.mfa.enrollDevicePlaceholder}
           />
           <Button type="submit" loading={isLoading} disabled={code.length !== 6} className="w-full">
-            Confirm
+            {L.mfa.enrollSubmit}
           </Button>
         </form>
       )}
 
       {phase === 'done' && (
-        <div className="p-3 bg-emerald-50 text-emerald-700 rounded-md text-sm border border-emerald-100">
-          Two-factor authentication is now active.
+        <div
+          role="status"
+          className="p-3 bg-emerald-50 text-emerald-700 rounded-md text-sm border border-emerald-100"
+        >
+          {L.mfa.enrollDone}
         </div>
       )}
     </div>

@@ -36,6 +36,11 @@ import { MFAEnroll as MFAEnrollBase } from './components/MFAEnroll/MFAEnroll';
 export const MFAEnroll = withIdentityScope(MFAEnrollBase, 'MFAEnroll');
 export type { MFAEnrollProps } from './components/MFAEnroll/MFAEnroll';
 
+// 새 비밀번호 정하기 — 임시 비밀번호로 들어온 세션, 또는 가입 직후.
+import { PasswordChange as PasswordChangeBase } from './components/PasswordChange/PasswordChange';
+export const PasswordChange = withIdentityScope(PasswordChangeBase, 'PasswordChange');
+export type { PasswordChangeProps } from './components/PasswordChange/PasswordChange';
+
 import { PasskeyManager as PasskeyManagerBase } from './components/PasskeyManager/PasskeyManager';
 export const PasskeyManager = withIdentityScope(PasskeyManagerBase, 'PasskeyManager');
 export type { PasskeyManagerProps } from './components/PasskeyManager/PasskeyManager';
@@ -99,6 +104,7 @@ export type {
   SignInLabels,
   SignUpLabels,
   MFALabels,
+  PasswordLabels,
   AuthErrorLabels,
 } from './i18n';
 

@@ -47,6 +47,18 @@ export interface IdentityContextValue {
    * flips back to false.
    */
   mfaPending: boolean;
+  /**
+   * `mfaPending` 일 때 무엇을 기다리는가. `challenge` 는 인증 앱 확인, `enroll`
+   * 은 인증 앱 등록. 2단계를 기다리지 않으면 null. 이유를 보내지 않는 옛
+   * 서버면 `challenge` 로 둔다.
+   */
+  mfaPendingKind: 'challenge' | 'enroll' | null;
+  /**
+   * 임시 비밀번호로 들어온 세션. 새 비밀번호를 정하기 전에는 다른 일을 할 수
+   * 없다(서버가 403 `password_change_required` 로 막는다). `<SignIn>` 이 이
+   * 값을 보고 새 비밀번호 화면을 그린다.
+   */
+  passwordChangePending: boolean;
   getToken: () => Promise<string | null>;
   signOut: () => Promise<void>;
 }

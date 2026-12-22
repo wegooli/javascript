@@ -1,4 +1,5 @@
 import type { AuthLabels } from './types';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../password-rules';
 
 /**
  * English copy — opt in with `locale="en"` (or the app's `branding.locale`).
@@ -63,6 +64,59 @@ export const en: AuthLabels = {
       ),
     codeLabel: 'Authentication code',
     submit: 'Verify',
+    enrollTitle: 'Set up two-factor authentication',
+    enrollDescription:
+      'Scan the QR code with your authenticator app (Google Authenticator, 1Password…), then enter the 6-digit code it shows.',
+    enrollQrAlt: 'QR code for your authenticator app',
+    enrollManualKey: "Can't scan? Enter this key in your authenticator app.",
+    enrollOpenInApp: 'Open in an authenticator app on this device',
+    enrollScanned: "I've added it",
+    enrollCodeLabel: 'Verification code',
+    enrollDeviceLabel: 'Device name (optional)',
+    enrollDevicePlaceholder: 'Work phone',
+    enrollSubmit: 'Confirm',
+    enrollDone: 'Two-factor authentication is now on.',
+  },
+
+  password: {
+    passwordLabel: 'Password',
+    identifierLabel: 'Email or username',
+    switchToPassword: 'Sign in with a password',
+    switchToCode: 'Get a code instead',
+    submit: 'Sign in',
+    forgotLink: 'Forgot your password?',
+    forgotTitle: 'Get a temporary password',
+    forgotDescription: "We'll send a temporary password to the email or phone on your account.",
+    channelLabel: 'Send it by',
+    channelEmail: 'Email',
+    channelSms: 'Text message',
+    forgotSubmit: 'Send temporary password',
+    forgotBack: 'Back to password',
+    temporarySent:
+      'If an account exists, we sent it a temporary password. Sign in with it within 30 minutes, then choose a new password.',
+    changeTitle: 'Choose a new password',
+    changeDescription: 'You signed in with a temporary password. Choose a new password to continue.',
+    setupTitle: 'Choose a password',
+    setupDescription: 'Next time you can also sign in with this password.',
+    newPasswordLabel: 'New password',
+    confirmPasswordLabel: 'Confirm new password',
+    currentPasswordLabel: 'Current password',
+    currentPasswordHint: 'You can leave this empty if you signed in less than 10 minutes ago.',
+    lengthHint: (count, min) => `Use at least ${min} characters. You have ${count}.`,
+    tooShort: (min) => `Your password needs at least ${min} characters.`,
+    mismatch: "The two passwords don't match. Enter the same password again.",
+    save: 'Save password',
+    skip: 'Skip',
+    cancel: 'Cancel',
+    sectionTitle: 'Password',
+    sectionDescriptionNone: 'With a password you can sign in without waiting for a code.',
+    sectionDescriptionSet: 'Changing your password signs you out on every other device.',
+    setAction: 'Set a password',
+    changeAction: 'Change password',
+    removeAction: 'Remove password',
+    removeConfirm: 'Remove your password? You can still sign in with an email or text code.',
+    saved: 'Your password has been saved.',
+    removed: 'Your password has been removed.',
   },
 
   errors: {
@@ -83,10 +137,21 @@ export const en: AuthLabels = {
       invalid_email: "That email address doesn't look right. Please check it and try again.",
       invalid_phone: 'Enter a Korean mobile number like 010-1234-5678.',
       phone_in_use: 'This number belongs to another account. Please contact your administrator.',
-      reauth_required: 'For your security, sign in again before adding a phone number.',
+      reauth_required: 'For your security, sign in again and then try once more.',
       invalid_body: 'Please check what you entered and try again.',
       verify_failed: 'That code is wrong or has expired. Request a new one.',
       unauthorized: "Those sign-in details didn't work. Please try again.",
+
+      invalid_credentials: "That username or password isn't right.",
+      password_too_short: `Your password needs at least ${PASSWORD_MIN_LENGTH} characters.`,
+      password_too_long: `Your password can be at most ${PASSWORD_MAX_LENGTH} characters.`,
+      password_too_common: "That password is too common. Choose one that's hard to guess.",
+      password_same_as_account: "Your password can't be the same as your email address. Choose another.",
+      current_password_invalid: "Your current password isn't right. Please check it.",
+      password_change_required: 'Please choose a new password first.',
+      mfa_required: 'Please finish two-factor authentication first.',
+      last_sign_in_method:
+        "Your password is your only way to sign in, so it can't be removed. Add an email or phone number first.",
 
       invalid_token: 'This link has already been used or has expired. Request a new one.',
       token_required: 'This link is incomplete. Open the link from your email again.',
@@ -109,6 +174,9 @@ export const en: AuthLabels = {
       register_failed: "We couldn't complete registration. Please try again in a moment.",
       network_error: "We couldn't reach the server. Check your connection and try again.",
       session_expired: 'Your session ended. Please sign in again.',
+      password_unavailable: "Password sign-in isn't available right now. Use a code or try again shortly.",
+      password_busy: "We're busy right now. Please try again in a moment.",
+      mfa_unavailable: "We couldn't finish signing you in. Please try again in a moment.",
       crypto_unavailable: "This browser can't start sign-in. Please use an up-to-date browser.",
 
       publishable_key_required: "This app's sign-in setup is incomplete. Please let the site owner know.",

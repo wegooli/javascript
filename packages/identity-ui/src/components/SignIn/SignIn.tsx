@@ -7,6 +7,7 @@ import {
   usePhoneOTP,
   useMagicLink,
   usePasskey,
+  usePassword,
   useIdentityContext,
   readBffBaseUrl,
   readPublishableKey,
@@ -24,7 +25,8 @@ import { SocialButton } from '../../primitives/SocialButton';
 import { ArrowRightIcon } from '../../primitives/icons';
 import { Card } from '../../primitives/Card';
 import { ErrorBanner } from '../../primitives/ErrorBanner';
-import { MFAChallenge } from '../MFAChallenge/MFAChallenge';
+import { MfaStep } from './MfaStep';
+import { PasswordChange } from '../PasswordChange/PasswordChange';
 import { useAuthLabels } from '../../i18n';
 import type { LocalizableProps } from '../../i18n/types';
 
@@ -99,7 +101,19 @@ export function SignIn({
     isLoading: pkLoading,
     error: pkError,
   } = usePasskey();
-  const { authPolicy: contextPolicy, isLoaded: ctxLoaded, mfaPending } = useIdentityContext();
+  const {
+    signIn: signInWithPassword,
+    requestTemporary,
+    isLoading: pwLoading,
+    error: pwError,
+  } = usePassword();
+  const {
+    authPolicy: contextPolicy,
+    isLoaded: ctxLoaded,
+    mfaPending,
+    mfaPendingKind,
+    passwordChangePending,
+  } = useIdentityContext();
   const authPolicy = authPolicyProp ?? contextPolicy ?? DEFAULT_POLICY;
   // 문구. prop 으로 넘긴 언어 → 앱 설정에 적힌 언어 → 한국어 순으로 정해진다.
   const L = useAuthLabels(locale, labelOverrides, authPolicy);
@@ -112,8 +126,16 @@ export function SignIn({
   const [emailMode, setEmailMode] = useState<'otp' | 'magic_link'>('otp');
 
   const customProviders = authPolicy.customProviders ?? [];
-  const isLoading = ssoLoading || otpLoading || phoneOtpLoading || mlLoading || pkLoading;
-  const error = ssoError ?? otpError ?? phoneOtpError ?? mlError ?? pkError;
+  const isLoading = ssoLoading || otpLoading || phoneOtpLoading || mlLoading || pkLoading || pwLoading;
+  // 훅마다 마지막 오류를 다음 요청 때까지 들고 있다. 화면을 바꿀 때 그때
+  // 떠 있던 오류를 **모두** 숨긴 목록에 넣고, 숨기지 않은 것 가운데 첫 번째를
+  // 보인다. 오류 하나만 숨기면, 앞 차례의 훅이 숨긴 오류를 쥐고 있는 동안
+  // 뒤 차례 훅의 새 오류(틀린 비밀번호 등)가 아예 안 보였다(검토 N1).
+  const hookErrors = [ssoError, otpError, phoneOtpError, mlError, pkError, pwError];
+  const [hiddenErrors, setHiddenErrors] = useState<Error[]>([]);
+  const error = hookErrors.find((e): e is Error => !!e && !hiddenErrors.includes(e)) ?? null;
+  const hideCurrentErrors = () =>
+    setHiddenErrors((prev) => [...prev, ...hookErrors.filter((e): e is Error => !!e && !prev.includes(e))]);
 
   // Identifier kind selection (Phase B). Defaults to the org's primary kind
   // when set; falls back to whatever the policy allows; finally falls back to
@@ -133,7 +155,10 @@ export function SignIn({
   // markup can't disagree with what the server produced.
   const [lastMethod, setLastMethod] = useState<string | null>(null);
   useEffect(() => {
-    setLastMethod(readLastMethod());
+    const last = readLastMethod();
+    setLastMethod(last);
+    // 지난번에 비밀번호로 들어왔으면 비밀번호 칸을 먼저 연다.
+    if (last === 'password') setCredMode('password');
   }, []);
 
   // 「로그인 상태 유지」. 고른 값은 SDK 가 이 탭에 적어 두고, 어떤 방법으로
@@ -147,6 +172,26 @@ export function SignIn({
   // depending on identifierKind. Username path isn't a passwordless OTP so we
   // route those through passkey today.
   const usingPhone = identifierKind === 'phone';
+
+  // 비밀번호 로그인(설계안 46번). 코드로 받을 수 있는 탭이면 둘 사이를 오가는
+  // 버튼을 두고, 코드가 안 되는 탭이면 비밀번호 칸만 보인다.
+  const allowPassword = Boolean(authPolicy.allowPassword);
+  const codePossible = usingPhone || authPolicy.allowEmailOtp || Boolean(authPolicy.allowMagicLink);
+  const [credMode, setCredMode] = useState<'code' | 'password'>('code');
+  const passwordMode = allowPassword && (credMode === 'password' || !codePossible);
+  const usernameAllowed = allowedKinds.includes('username');
+  const [password, setPassword] = useState('');
+  // 「비밀번호를 잊으셨나요?」 — 임시 비밀번호를 받는 작은 단계.
+  const [forgot, setForgot] = useState(false);
+  const [forgotChannel, setForgotChannel] = useState<'email' | 'sms'>('email');
+  const [temporarySent, setTemporarySent] = useState(false);
+  // 비밀번호는 맞았지만 2단계 인증이나 새 비밀번호가 남았다. 어떤 단계가
+  // 남았는지는 로그인 답에 있으므로, 다음 /me 를 기다리지 않고 바로 그린다.
+  const [pending, setPending] = useState<{
+    mfa: 'challenge' | 'enroll' | null;
+    passwordChange: boolean;
+    redirectUrl: string;
+  } | null>(null);
 
   // 문자 코드는 같은 번호에 1분에 한 번만 나간다(서버 제한). 버튼을 미리
   // 잠가 두면 눌렀다가 「너무 자주」를 보는 일이 없다.
@@ -170,8 +215,66 @@ export function SignIn({
     setNow(Date.now());
   }
 
+  async function handlePasswordSubmit(): Promise<void> {
+    let res;
+    try {
+      res = await signInWithPassword(email, password);
+    } catch {
+      // 훅이 오류를 들고 있고, 배너가 보여 준다.
+      return;
+    }
+    rememberLastMethod('password');
+    setTemporarySent(false);
+    // 다음 단계로 넘어가면 비밀번호를 화면 상태에 남겨 두지 않는다.
+    setPassword('');
+    if (res.mfaState === 'complete' && !res.passwordChangeRequired) {
+      // 훅이 이미 이동을 시작했다.
+      onSuccess?.();
+      return;
+    }
+    setPending({
+      mfa: res.mfaState === 'complete' ? null : res.mfaState,
+      passwordChange: res.passwordChangeRequired,
+      redirectUrl: redirectUrl ?? (res.redirectUrl || '/'),
+    });
+  }
+
+  async function handleForgotSubmit(e: React.FormEvent): Promise<void> {
+    e.preventDefault();
+    try {
+      await requestTemporary(email, forgotChannel);
+    } catch {
+      return;
+    }
+    setForgot(false);
+    setPassword('');
+    setTemporarySent(true);
+  }
+
+  function openForgot(): void {
+    hideCurrentErrors();
+    setForgotChannel(usingPhone ? 'sms' : 'email');
+    setTemporarySent(false);
+    setForgot(true);
+  }
+
+  // 2단계 인증을 마쳤다. 새 비밀번호가 남았으면 그 화면으로, 아니면 끝.
+  function afterPendingMfa(): void {
+    if (!pending) return;
+    if (pending.passwordChange) {
+      setPending({ ...pending, mfa: null });
+      return;
+    }
+    if (typeof window !== 'undefined') window.location.href = pending.redirectUrl;
+    onSuccess?.();
+  }
+
   async function handleEmailSubmit(e: React.FormEvent): Promise<void> {
     e.preventDefault();
+    if (passwordMode) {
+      await handlePasswordSubmit();
+      return;
+    }
     // Phone identifier — always OTP via SMS, no magic-link variant.
     if (usingPhone) {
       await sendPhoneOTP(email);
@@ -321,7 +424,7 @@ export function SignIn({
   const emailFamily = ['email_otp', 'magic_link'];
   const lastWasEmail = lastMethod !== null && emailFamily.includes(lastMethod);
   const lastWasPhone = lastMethod === 'phone_otp';
-  const identifierMatches = usingPhone ? lastWasPhone : lastWasEmail;
+  const identifierMatches = passwordMode ? lastMethod === 'password' : usingPhone ? lastWasPhone : lastWasEmail;
   // 지난번 방법이 지금 안 보이는 탭에 있으면, 그 탭에 표시를 붙여 데려간다.
   const emailTabMatches = lastWasEmail && usingPhone;
   const phoneTabMatches = lastWasPhone && !usingPhone;
@@ -398,7 +501,7 @@ export function SignIn({
         </div>
       )}
 
-      {(authPolicy.allowEmailOtp || authPolicy.allowMagicLink || allowedKinds.includes('phone')) && (
+      {(authPolicy.allowEmailOtp || authPolicy.allowMagicLink || allowedKinds.includes('phone') || allowPassword) && (
         <>
           {hasUpperMethods && <Divider label={L.common.divider} className="my-2" />}
 
@@ -424,6 +527,56 @@ export function SignIn({
                 {L.signIn.magicLinkUseAnother}
               </button>
             </div>
+          ) : step === 'email' && passwordMode && forgot ? (
+            <form onSubmit={(e) => void handleForgotSubmit(e)} className="space-y-4">
+              <div>
+                <h2 className="text-sm font-medium text-neutral-900">{L.password.forgotTitle}</h2>
+                <p className="text-sm text-neutral-600 mt-1">{L.password.forgotDescription}</p>
+              </div>
+              <Input
+                label={usingPhone ? L.common.phoneLabel : usernameAllowed ? L.password.identifierLabel : L.common.emailLabel}
+                type={usingPhone ? 'tel' : usernameAllowed ? 'text' : 'email'}
+                inputMode={usingPhone ? 'tel' : usernameAllowed ? 'text' : 'email'}
+                autoComplete="username"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder={usingPhone ? L.common.phonePlaceholder : L.common.emailPlaceholder}
+              />
+              {allowedKinds.includes('phone') && (
+                <fieldset className="space-y-1.5">
+                  <legend className="block text-sm font-medium text-neutral-700">{L.password.channelLabel}</legend>
+                  <div className="flex gap-4 text-sm text-neutral-700">
+                    {(['email', 'sms'] as const).map((ch) => (
+                      <label key={ch} className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="wg-temporary-channel"
+                          value={ch}
+                          checked={forgotChannel === ch}
+                          onChange={() => setForgotChannel(ch)}
+                          className="accent-[var(--brand-primary,#6c47ff)]"
+                        />
+                        {ch === 'email' ? L.password.channelEmail : L.password.channelSms}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              <Button type="submit" loading={isLoading} disabled={!email} className="w-full" iconRight={<ArrowRightIcon />}>
+                {L.password.forgotSubmit}
+              </Button>
+              <button
+                type="button"
+                onClick={() => {
+                  hideCurrentErrors();
+                  setForgot(false);
+                }}
+                className="w-full text-sm text-neutral-500 hover:text-neutral-700"
+              >
+                {L.password.forgotBack}
+              </button>
+            </form>
           ) : step === 'email' ? (
             <form onSubmit={(e) => void handleEmailSubmit(e)} className="space-y-4">
               {/* Identifier-kind selector — only shown when policy allows
@@ -436,6 +589,7 @@ export function SignIn({
                       onClick={() => {
                         setIdentifierKind('email');
                         setEmail('');
+                        setPassword('');
                       }}
                       className={`relative flex-1 py-1.5 rounded font-medium ${
                         identifierKind === 'email' ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-500'
@@ -451,6 +605,7 @@ export function SignIn({
                       onClick={() => {
                         setIdentifierKind('phone');
                         setEmail('');
+                        setPassword('');
                       }}
                       className={`relative flex-1 py-1.5 rounded font-medium ${
                         identifierKind === 'phone' ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-500'
@@ -463,26 +618,92 @@ export function SignIn({
                 </div>
               )}
 
-              <Input
-                label={usingPhone ? L.common.phoneLabel : L.common.emailLabel}
-                type={usingPhone ? 'tel' : 'email'}
-                inputMode={usingPhone ? 'tel' : 'email'}
-                autoComplete={usingPhone ? 'tel' : 'email'}
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder={usingPhone ? L.common.phonePlaceholder : L.common.emailPlaceholder}
-              />
+              {passwordMode ? (
+                <>
+                  {/* 비밀번호 관리자가 알아보도록 아이디 칸은 username, 비밀번호 칸은
+                      current-password 로 둔다. 사용자 이름도 받는 앱이면 이메일
+                      모양을 강요하지 않는다. */}
+                  <Input
+                    label={usingPhone ? L.common.phoneLabel : usernameAllowed ? L.password.identifierLabel : L.common.emailLabel}
+                    type={usingPhone ? 'tel' : usernameAllowed ? 'text' : 'email'}
+                    inputMode={usingPhone ? 'tel' : usernameAllowed ? 'text' : 'email'}
+                    autoComplete="username"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder={usingPhone ? L.common.phonePlaceholder : L.common.emailPlaceholder}
+                  />
+                  <Input
+                    label={L.password.passwordLabel}
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                  {temporarySent && (
+                    <p role="status" className="p-3 bg-neutral-50 text-neutral-700 rounded-md text-sm border border-neutral-200">
+                      {L.password.temporarySent}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <Input
+                  label={usingPhone ? L.common.phoneLabel : L.common.emailLabel}
+                  type={usingPhone ? 'tel' : 'email'}
+                  inputMode={usingPhone ? 'tel' : 'email'}
+                  autoComplete={usingPhone ? 'tel' : 'email'}
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={usingPhone ? L.common.phonePlaceholder : L.common.emailPlaceholder}
+                />
+              )}
               <Marked on={identifierMatches}>
-                <Button type="submit" loading={isLoading} disabled={!email} className="w-full" iconRight={<ArrowRightIcon />}>
-                  {!usingPhone && emailMode === 'magic_link' ? L.signIn.magicLinkSubmit : L.common.submit}
+                <Button
+                  type="submit"
+                  loading={isLoading}
+                  disabled={!email || (passwordMode && !password)}
+                  className="w-full"
+                  iconRight={<ArrowRightIcon />}
+                >
+                  {passwordMode
+                    ? L.password.submit
+                    : !usingPhone && emailMode === 'magic_link'
+                      ? L.signIn.magicLinkSubmit
+                      : L.common.submit}
                 </Button>
               </Marked>
+
+              {passwordMode && (
+                <button
+                  type="button"
+                  onClick={openForgot}
+                  className="w-full text-sm text-neutral-500 hover:text-neutral-700"
+                >
+                  {L.password.forgotLink}
+                </button>
+              )}
+
+              {allowPassword && codePossible && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCredMode(passwordMode ? 'code' : 'password');
+                    setTemporarySent(false);
+                    setPassword('');
+                    hideCurrentErrors();
+                  }}
+                  className="w-full text-sm text-neutral-500 hover:text-neutral-700"
+                >
+                  {passwordMode ? L.password.switchToCode : L.password.switchToPassword}
+                </button>
+              )}
 
               {/* Magic-link mode switcher only visible when on the email tab AND
                   both methods are enabled — hidden on phone or when only one
                   email method is on. */}
-              {!usingPhone && authPolicy.allowEmailOtp && authPolicy.allowMagicLink && (
+              {!passwordMode && !usingPhone && authPolicy.allowEmailOtp && authPolicy.allowMagicLink && (
                 <button
                   type="button"
                   onClick={() => setEmailMode((m) => (m === 'otp' ? 'magic_link' : 'otp'))}
@@ -545,18 +766,54 @@ export function SignIn({
     </div>
   );
 
-  // Primary auth done but session is mfa_pending — replace the auth methods
-  // with the MFA challenge UI so the user can complete sign-in. We render
-  // bare here so the parent's <Card>/<AuthLayout> stays consistent.
-  if (mfaPending) {
-    return bare ? withBrand(<MFAChallenge bare onSuccess={onSuccess} locale={locale} labels={labelOverrides} />) : (
+  // Primary auth done but the session still owes a step — a second factor, or
+  // a new password after a temporary one. Replace the auth methods with that
+  // step. We render bare here so the parent's <Card>/<AuthLayout> stays
+  // consistent.
+  //
+  // 방금 비밀번호로 들어온 경우(pending)는 로그인 답이 남은 단계를 알려 줬으므로
+  // 그것을 먼저 따른다. 그 밖에는(새로 고침 등) /me 가 알려 준 값을 따른다 —
+  // 2단계 인증이 먼저다. 서버가 2단계를 마치기 전에는 비밀번호 정하기를 막는다.
+  let pendingStep: React.ReactElement | null = null;
+  if (pending) {
+    if (pending.mfa) {
+      pendingStep = (
+        <MfaStep kind={pending.mfa} onSuccess={afterPendingMfa} locale={locale} labels={labelOverrides} />
+      );
+    } else if (pending.passwordChange) {
+      pendingStep = (
+        <PasswordChange
+          bare
+          redirectUrl={pending.redirectUrl}
+          onSuccess={onSuccess}
+          locale={locale}
+          labels={labelOverrides}
+        />
+      );
+    }
+  } else if (mfaPending) {
+    // 새로 고친 뒤. 이유를 보내지 않는 옛 서버면 확인(challenge)으로 본다.
+    pendingStep = (
+      <MfaStep kind={mfaPendingKind ?? 'challenge'} onSuccess={onSuccess} locale={locale} labels={labelOverrides} />
+    );
+  } else if (passwordChangePending) {
+    pendingStep = (
+      <PasswordChange
+        bare
+        redirectUrl={redirectUrl ?? '/'}
+        onSuccess={onSuccess}
+        locale={locale}
+        labels={labelOverrides}
+      />
+    );
+  }
+  if (pendingStep) {
+    return bare ? withBrand(pendingStep) : (
       <div
         className="min-h-[100vh] w-full bg-neutral-50 font-sans flex items-center justify-center px-4 py-12"
       >
         <div className="w-full max-w-md">
-          <Card>
-            <MFAChallenge bare onSuccess={onSuccess} locale={locale} labels={labelOverrides} />
-          </Card>
+          <Card>{pendingStep}</Card>
         </div>
       </div>
     );
