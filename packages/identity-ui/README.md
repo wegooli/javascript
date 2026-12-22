@@ -74,9 +74,11 @@ export default function EnrollPage() {
 }
 ```
 
-- It reads the token from `#enrollment_token=` (falling back to `?enrollment_token=`), or from the `token` prop.
+- It reads the token from the `token` prop, else from `#enrollment_token=`, else from `?enrollment_token=`. A token read from the address is removed from it at once and kept in this tab's `sessionStorage` until the flow ends, so a reload mid-flow still works.
+- **Prefer `#` or the `token` prop.** The `?enrollment_token=` form is accepted as a fallback, but a query string is sent to your server, so the token can end up in your server, proxy or CDN logs before the page even loads. Text after `#` never leaves the browser.
+- **Hash-router apps** (`#/route`) should read the token themselves and pass it as `token`; the component only looks for `enrollment_token=` directly after `#`.
 - The person enters their number, gets a text message code and confirms it. The number is then registered as verified and they are signed in. If the app requires two-factor authentication, that step follows.
-- The link works once. After success the token is removed from the address bar with `history.replaceState`.
+- The link works once. If the app requires two-factor authentication and the person reloads during that step, the screen picks the step up again; if the session is gone it says the number is registered and asks them to sign in.
 - Afterwards it goes to `redirectUrl`, or calls `onSuccess` (and stays put if only `onSuccess` is given), or else goes where the server says.
 - Text messages must be on for the app (otherwise `method_disabled`).
 

@@ -128,11 +128,14 @@ export const en: AuthLabels = {
       ) : (
         <>Use this link from your administrator to add a phone number to your account.</>
       ),
-    invalidLink: 'This link has expired or has already been used. Ask your administrator for a new one.',
+    retry: 'Try again',
     sendCode: 'Text me a code',
     codeSent: (target) => <>Enter the six-digit code we texted to {target}.</>,
     submit: 'Add number',
     done: 'Your phone number is added. Next time you can sign in with a text message code.',
+    registered: 'Your phone number has been added. Please sign in.',
+    smsUnavailable: "We can't send text messages right now. Try again shortly or contact your administrator.",
+    methodDisabled: "Phone numbers can't be added for this app right now. Please contact your administrator.",
   },
 
   errors: {

@@ -157,4 +157,17 @@ describe('usePhoneEnrollment', () => {
     expect(assigned).toBe('');
     expect(readAccessToken()).toBe('keep-me');
   });
+
+  it('같은 코드라도 다른 창구의 401 은 예전처럼 세션 만료다', async () => {
+    window.localStorage.setItem('wg_access_token', 'stale');
+    reply = { status: 401, body: { error: 'enrollment_failed' } };
+    const { result } = renderHook(() => usePhoneEnrollment('tok'));
+    let e!: IdentityError;
+    await act(async () => {
+      e = await caught(result.current.inspect());
+    });
+    expect(e.code).toBe('session_expired');
+    expect(assigned).toBe('/sign-in');
+    expect(readAccessToken()).toBeNull();
+  });
 });

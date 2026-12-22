@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { usePhoneEnrollment, IdentityContext } from '@wegooli/identity-react';
 import { Button } from '../../primitives/Button';
 import { Input } from '../../primitives/Input';
@@ -7,15 +7,24 @@ import { ErrorBanner } from '../../primitives/ErrorBanner';
 import { ArrowRightIcon } from '../../primitives/icons';
 import { MfaStep } from '../SignIn/MfaStep';
 import { useAuthLabels, errorCode } from '../../i18n';
-import type { LocalizableProps } from '../../i18n/types';
+import type { AuthLabels, LocalizableProps } from '../../i18n/types';
 
 /** 관리자가 준 링크에 토큰이 실려 오는 자리. */
 const TOKEN_PARAM = 'enrollment_token';
 
+/**
+ * 탭 하나에만 남는 보관함(sessionStorage) 열쇠. 주소에서 토큰을 바로 지우므로
+ * 진행 중에 새로 고쳐도 이어 가려면 어딘가 둬야 한다. 흐름이 끝나면 지운다.
+ */
+const STORED_TOKEN_KEY = 'wg_enroll_token';
+/** 번호는 등록됐고 2단계 인증이 남았다는 표시. 새로 고쳐도 「링크 만료」가 아니라 그 단계를 그린다. */
+const DONE_MARKER_KEY = 'wg_enroll_done';
+
 export interface PhoneEnrollmentProps extends LocalizableProps {
   /**
-   * 링크의 토큰. 주지 않으면 지금 주소의 `#enrollment_token=` 을, 없으면
-   * `?enrollment_token=` 을 읽는다. 주소에서 읽었으면 등록을 마친 뒤 주소에서 지운다.
+   * 링크의 토큰. 비어 있으면 지금 주소의 `#enrollment_token=` 을, 없으면
+   * `?enrollment_token=` 을 읽는다. 주소에서 읽으면 곧바로 주소에서 지운다.
+   * 해시 라우터를 쓰는 앱은 토큰을 직접 꺼내 여기로 넘긴다.
    */
   token?: string;
   /** 등록을 마친 뒤(2단계 인증까지) 불린다. */
@@ -29,11 +38,19 @@ export interface PhoneEnrollmentProps extends LocalizableProps {
   bare?: boolean;
 }
 
-type Step = 'checking' | 'invalid' | 'blocked' | 'phone' | 'code' | 'mfa' | 'done';
+type Step = 'checking' | 'invalid' | 'blocked' | 'phone' | 'code' | 'mfa' | 'resumed' | 'registered' | 'done';
+
+function storage(): Storage | null {
+  try {
+    return typeof window === 'undefined' ? null : window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
 
 /**
- * 링크의 토큰을 읽는다. 링크는 토큰을 주소의 `#` 뒤에 싣는다 — `#` 뒤는
- * 서버로 가지 않으므로 앱 서버 로그 · 프록시 · Referer 에 남지 않는다. 예전
+ * 주소에서 토큰을 읽는다. 링크는 토큰을 `#` 뒤에 싣는다 — `#` 뒤는 서버로
+ * 가지 않으므로 앱 서버 로그 · 프록시 · Referer 에 남지 않는다. 예전
  * 모양(`?enrollment_token=`)도 받는다.
  */
 function tokenFromLocation(): string {
@@ -43,22 +60,45 @@ function tokenFromLocation(): string {
   return new URLSearchParams(window.location.search).get(TOKEN_PARAM) ?? '';
 }
 
-/** 쓴 링크가 주소창 · 방문 기록에 남지 않게 토큰만 지운다(`#` 뒤와 `?` 뒤 둘 다). */
+/** `a=1&enrollment_token=…&b=2` 에서 토큰 짝만 뺀다. 나머지 글자는 손대지 않는다. */
+function withoutTokenPair(part: string): string {
+  return part
+    .split('&')
+    .filter((p) => p !== TOKEN_PARAM && !p.startsWith(`${TOKEN_PARAM}=`))
+    .join('&');
+}
+
+/** 토큰이 주소창 · 방문 기록에 남지 않게 지운다(`#` 뒤와 `?` 뒤 둘 다). */
 function stripTokenFromLocation(): void {
   if (typeof window === 'undefined') return;
-  const url = new URL(window.location.href);
-  const hashParams = new URLSearchParams(url.hash.replace(/^#/, ''));
-  const inHash = hashParams.has(TOKEN_PARAM);
-  const inQuery = url.searchParams.has(TOKEN_PARAM);
-  if (!inHash && !inQuery) return;
-  if (inQuery) url.searchParams.delete(TOKEN_PARAM);
-  let hash = url.hash;
-  if (inHash) {
-    hashParams.delete(TOKEN_PARAM);
-    const rest = hashParams.toString();
-    hash = rest ? `#${rest}` : '';
+  const { pathname, search, hash } = window.location;
+  const query = withoutTokenPair(search.replace(/^\?/, ''));
+  const fragment = withoutTokenPair(hash.replace(/^#/, ''));
+  const next = pathname + (query ? `?${query}` : '') + (fragment ? `#${fragment}` : '');
+  if (next === pathname + search + hash) return;
+  window.history.replaceState(window.history.state, '', next);
+}
+
+/**
+ * 처음 그릴 때 한 번 정한다. prop 이 먼저, 그다음 주소(읽자마자 지우고 보관함에
+ * 옮긴다), 그다음 보관함(진행 중에 새로 고친 경우).
+ */
+function resolveToken(tokenProp?: string): string {
+  if (tokenProp) return tokenProp;
+  const fromUrl = tokenFromLocation();
+  const store = storage();
+  if (fromUrl) {
+    store?.setItem(STORED_TOKEN_KEY, fromUrl);
+    // 새 링크다. 지난번 링크의 「등록됨」 표시는 이제 상관없다.
+    store?.removeItem(DONE_MARKER_KEY);
+    stripTokenFromLocation();
+    return fromUrl;
   }
-  window.history.replaceState(window.history.state, '', url.pathname + url.search + hash);
+  return store?.getItem(STORED_TOKEN_KEY) ?? '';
+}
+
+function forgetToken(): void {
+  storage()?.removeItem(STORED_TOKEN_KEY);
 }
 
 /**
@@ -77,49 +117,92 @@ export function PhoneEnrollment({
   labels: labelOverrides,
 }: PhoneEnrollmentProps): React.ReactElement {
   const ctx = useContext(IdentityContext);
-  const L = useAuthLabels(locale, labelOverrides, ctx?.authPolicy);
-  const [token] = useState(() => tokenProp ?? tokenFromLocation());
+  const base = useAuthLabels(locale, labelOverrides, ctx?.authPolicy);
+  // 이 화면에서는 「이메일로 로그인하라」는 안내가 맞지 않는 오류 문장을 바꿔 낀다.
+  const L: AuthLabels = useMemo(
+    () => ({
+      ...base,
+      errors: {
+        ...base.errors,
+        byCode: {
+          ...base.errors.byCode,
+          sms_unavailable: base.phoneEnrollment.smsUnavailable,
+          method_disabled: base.phoneEnrollment.methodDisabled,
+        },
+      },
+    }),
+    [base],
+  );
+  const invalidLink = L.errors.byCode.enrollment_invalid ?? L.errors.fallback;
+
+  const [token] = useState(() => resolveToken(tokenProp));
   const { inspect, send, verify, isLoading, error } = usePhoneEnrollment(token);
 
-  const [step, setStep] = useState<Step>(token ? 'checking' : 'invalid');
+  const [step, setStep] = useState<Step>(() => {
+    if (token) return 'checking';
+    return storage()?.getItem(DONE_MARKER_KEY) ? 'resumed' : 'invalid';
+  });
   const [maskedEmail, setMaskedEmail] = useState<string | null>(null);
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [mfaKind, setMfaKind] = useState<'challenge' | 'enroll'>('challenge');
   const [serverRedirect, setServerRedirect] = useState('/');
 
+  const live = useRef(true);
   useEffect(() => {
-    if (!token) return;
-    let live = true;
-    inspect().then(
-      (res) => {
-        if (!live) return;
-        setMaskedEmail(res.maskedEmail || null);
-        setStep('phone');
-      },
-      (err: unknown) => {
-        if (!live) return;
-        setStep(errorCode(err) === 'enrollment_invalid' ? 'invalid' : 'blocked');
-      },
-    );
+    live.current = true;
     return () => {
-      live = false;
+      live.current = false;
     };
-  }, [token, inspect]);
+  }, []);
 
-  // 문자 코드는 같은 번호에 1분에 한 번만 나간다(서버 제한). SignIn 과 같다.
+  const check = useCallback(async () => {
+    setStep('checking');
+    try {
+      const res = await inspect();
+      if (!live.current) return;
+      setMaskedEmail(res.maskedEmail || null);
+      setStep('phone');
+    } catch (err) {
+      if (!live.current) return;
+      // 어느 쪽이든 흐름은 여기서 멈춘다. 다시 시도는 메모리의 토큰으로 한다.
+      forgetToken();
+      setStep(errorCode(err) === 'enrollment_invalid' ? 'invalid' : 'blocked');
+    }
+  }, [inspect]);
+
+  useEffect(() => {
+    if (token) void check();
+  }, [token, check]);
+
+  // 새로 고친 뒤: 번호는 등록됐다. 2단계 인증이 남았으면 그 화면, 아니면 로그인하라는 안내.
+  const resumedMfa = step === 'resumed' && Boolean(ctx?.isLoaded) && Boolean(ctx?.mfaPending);
+  const resumedDone = step === 'resumed' && (!ctx || (ctx.isLoaded && !ctx.mfaPending));
+  useEffect(() => {
+    if (resumedDone) {
+      storage()?.removeItem(DONE_MARKER_KEY);
+      setStep('registered');
+    }
+  }, [resumedDone]);
+
+  // 문자 코드는 같은 번호에 1분에 한 번만 나간다(서버 제한). 기다리는 동안이면
+  // 어느 단계에서든 시계가 돈다 — 번호 칸으로 돌아가도 버튼이 풀린다.
   const [resendReadyAt, setResendReadyAt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
+  const waiting = resendReadyAt > now;
   useEffect(() => {
-    if (step !== 'code') return;
+    if (!waiting) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
-  }, [step]);
+  }, [waiting]);
   const resendWait = Math.max(0, Math.ceil((resendReadyAt - now) / 1000));
 
   // 링크가 그새 끝났으면(만료 · 회수) 어느 단계에서든 안내 화면으로 간다.
   function failed(err: unknown): void {
-    if (errorCode(err) === 'enrollment_invalid') setStep('invalid');
+    if (errorCode(err) === 'enrollment_invalid') {
+      forgetToken();
+      setStep('invalid');
+    }
   }
 
   async function sendCode(): Promise<boolean> {
@@ -146,6 +229,7 @@ export function PhoneEnrollment({
   }
 
   function finish(dest: string): void {
+    storage()?.removeItem(DONE_MARKER_KEY);
     onSuccess?.();
     const target = redirectUrl ?? (onSuccess ? undefined : dest || '/');
     if (typeof window === 'undefined') return;
@@ -164,13 +248,20 @@ export function PhoneEnrollment({
     try {
       res = await verify(phone, code, { redirect: false });
     } catch (err) {
+      if (errorCode(err) === 'mfa_unavailable') {
+        // 번호는 등록됐지만 서버가 2단계 인증 여부를 몰라 세션을 닫았다. 다시 로그인하면 된다.
+        forgetToken();
+        setStep('registered');
+        return;
+      }
       failed(err);
       return;
     }
-    // 링크는 이걸로 끝났다. 2단계 인증이 남았어도 주소에 남겨 둘 까닭이 없다.
-    if (!tokenProp) stripTokenFromLocation();
+    // 링크는 이걸로 끝났다.
+    forgetToken();
     setCode('');
     if (res.mfaState === 'challenge' || res.mfaState === 'enroll') {
+      storage()?.setItem(DONE_MARKER_KEY, 'mfa');
       setServerRedirect(res.redirectUrl || '/');
       setMfaKind(res.mfaState);
       setStep('mfa');
@@ -182,12 +273,21 @@ export function PhoneEnrollment({
   let body: React.ReactElement;
   if (step === 'mfa') {
     body = <MfaStep kind={mfaKind} onSuccess={() => finish(serverRedirect)} locale={locale} labels={labelOverrides} />;
+  } else if (resumedMfa) {
+    body = (
+      <MfaStep
+        kind={ctx?.mfaPendingKind ?? 'challenge'}
+        onSuccess={() => finish('/')}
+        locale={locale}
+        labels={labelOverrides}
+      />
+    );
   } else {
     body = (
       <div className="space-y-4">
         <h2 className="text-lg font-semibold text-neutral-900">{L.phoneEnrollment.title}</h2>
 
-        {step === 'checking' && (
+        {(step === 'checking' || step === 'resumed') && (
           <p className="text-sm text-neutral-600" aria-live="polite">
             {L.phoneEnrollment.checking}
           </p>
@@ -199,11 +299,24 @@ export function PhoneEnrollment({
             data-error-code="enrollment_invalid"
             className="p-3 bg-red-50 text-red-700 rounded-md text-sm border border-red-100"
           >
-            {L.phoneEnrollment.invalidLink}
+            {invalidLink}
           </div>
         )}
 
-        {step === 'blocked' && <ErrorBanner error={error} labels={L} />}
+        {step === 'blocked' && (
+          <>
+            <ErrorBanner error={error} labels={L} />
+            <Button type="button" variant="outline" loading={isLoading} onClick={() => void check()} className="w-full">
+              {L.phoneEnrollment.retry}
+            </Button>
+          </>
+        )}
+
+        {step === 'registered' && (
+          <p className="text-sm text-neutral-700" role="status">
+            {L.phoneEnrollment.registered}
+          </p>
+        )}
 
         {step === 'done' && (
           <p className="text-sm text-neutral-700" role="status">
@@ -226,7 +339,11 @@ export function PhoneEnrollment({
               autoComplete="tel"
               required
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => {
+                setPhone(e.target.value);
+                // 서버의 1분 제한은 번호마다 따로다. 다른 번호면 기다릴 까닭이 없다.
+                setResendReadyAt(0);
+              }}
               placeholder={L.common.phonePlaceholder}
             />
             <Button
@@ -252,12 +369,19 @@ export function PhoneEnrollment({
               type="text"
               inputMode="numeric"
               autoComplete="one-time-code"
+              maxLength={6}
               required
               value={code}
-              onChange={(e) => setCode(e.target.value)}
+              onChange={(e) => setCode(e.target.value.trim())}
               placeholder={L.common.otpPlaceholder}
             />
-            <Button type="submit" loading={isLoading} disabled={!code} className="w-full" iconRight={<ArrowRightIcon />}>
+            <Button
+              type="submit"
+              loading={isLoading}
+              disabled={!/^\d{6}$/.test(code)}
+              className="w-full"
+              iconRight={<ArrowRightIcon />}
+            >
               {L.phoneEnrollment.submit}
             </Button>
             <button

@@ -173,14 +173,26 @@ export interface PhoneEnrollmentLabels {
    * (`a***@example.com`)을 알 수 있을 때만 target 이 들어온다.
    */
   intro: (target: React.ReactNode | null) => React.ReactNode;
-  /** 쓸 수 없는 링크(만료 · 이미 씀 · 회수됨). 서버는 이유를 나누지 않는다. */
-  invalidLink: string;
+  /** 링크 확인이 실패했을 때(쓸 수 없는 링크 말고) 다시 묻는 버튼. */
+  retry: string;
   sendCode: string;
   /** 코드를 보낸 뒤의 안내. 링크가 가리키는 계정의 번호 등록이라 「보냈습니다」라고 말해도 된다. */
   codeSent: (target: React.ReactNode) => React.ReactNode;
   submit: string;
   /** 등록을 마쳤고 이동할 곳이 없을 때. */
   done: string;
+  /**
+   * 번호는 등록됐지만 이 화면에서 로그인을 마칠 수 없을 때(2단계 인증 중에
+   * 새로 고쳤는데 세션이 없거나, 서버가 2단계 인증 여부를 확인하지 못했을 때).
+   */
+  registered: string;
+  /**
+   * 이 화면에서만 쓰는 오류 문장. 로그인 화면의 문장은 「이메일로 로그인하라」고
+   * 하는데, 이 화면에 오는 사람은 그럴 수 없는 경우가 많다.
+   * 쓸 수 없는 링크 문장은 `errors.byCode.enrollment_invalid` 를 쓴다.
+   */
+  smsUnavailable: string;
+  methodDisabled: string;
 }
 
 export interface AuthErrorLabels {
