@@ -127,12 +127,15 @@ export function SignIn({
 
   const customProviders = authPolicy.customProviders ?? [];
   const isLoading = ssoLoading || otpLoading || phoneOtpLoading || mlLoading || pkLoading || pwLoading;
-  const latestError = ssoError ?? otpError ?? phoneOtpError ?? mlError ?? pkError ?? pwError;
-  // 오류는 각 훅이 다음 요청 때까지 들고 있다. 비밀번호 ↔ 코드를 바꾸거나
-  // 「비밀번호를 잊으셨나요?」로 넘어가면 앞 화면의 오류는 숨긴다. 새 오류는
-  // 새 객체이므로 다시 보인다.
-  const [hiddenError, setHiddenError] = useState<Error | null>(null);
-  const error = latestError === hiddenError ? null : latestError;
+  // 훅마다 마지막 오류를 다음 요청 때까지 들고 있다. 화면을 바꿀 때 그때
+  // 떠 있던 오류를 **모두** 숨긴 목록에 넣고, 숨기지 않은 것 가운데 첫 번째를
+  // 보인다. 오류 하나만 숨기면, 앞 차례의 훅이 숨긴 오류를 쥐고 있는 동안
+  // 뒤 차례 훅의 새 오류(틀린 비밀번호 등)가 아예 안 보였다(검토 N1).
+  const hookErrors = [ssoError, otpError, phoneOtpError, mlError, pkError, pwError];
+  const [hiddenErrors, setHiddenErrors] = useState<Error[]>([]);
+  const error = hookErrors.find((e): e is Error => !!e && !hiddenErrors.includes(e)) ?? null;
+  const hideCurrentErrors = () =>
+    setHiddenErrors((prev) => [...prev, ...hookErrors.filter((e): e is Error => !!e && !prev.includes(e))]);
 
   // Identifier kind selection (Phase B). Defaults to the org's primary kind
   // when set; falls back to whatever the policy allows; finally falls back to
@@ -249,7 +252,7 @@ export function SignIn({
   }
 
   function openForgot(): void {
-    setHiddenError(latestError);
+    hideCurrentErrors();
     setForgotChannel(usingPhone ? 'sms' : 'email');
     setTemporarySent(false);
     setForgot(true);
@@ -566,7 +569,7 @@ export function SignIn({
               <button
                 type="button"
                 onClick={() => {
-                  setHiddenError(latestError);
+                  hideCurrentErrors();
                   setForgot(false);
                 }}
                 className="w-full text-sm text-neutral-500 hover:text-neutral-700"
@@ -689,7 +692,7 @@ export function SignIn({
                     setCredMode(passwordMode ? 'code' : 'password');
                     setTemporarySent(false);
                     setPassword('');
-                    setHiddenError(latestError);
+                    hideCurrentErrors();
                   }}
                   className="w-full text-sm text-neutral-500 hover:text-neutral-700"
                 >

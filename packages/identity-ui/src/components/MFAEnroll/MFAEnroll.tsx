@@ -104,7 +104,14 @@ export function MFAEnroll({
         <>
           <div className="flex flex-col items-center gap-3 p-4 bg-neutral-50 rounded-md border border-neutral-200">
             {qrDataUrl ? (
-              <img src={qrDataUrl} alt={L.mfa.enrollQrAlt} className="w-48 h-48" />
+              <img
+                src={qrDataUrl}
+                alt={L.mfa.enrollQrAlt}
+                className="w-48 h-48"
+                // CSP 의 img-src 가 data: 를 막는 사이트에서는 그림이 안 뜬다.
+                // 그때는 아래의 「인증 앱에서 열기」 링크로 돌아간다.
+                onError={() => setQrDataUrl('')}
+              />
             ) : (
               <a href={otpauthUrl} className="text-sm font-medium underline text-neutral-700">
                 {L.mfa.enrollOpenInApp}

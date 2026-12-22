@@ -1,19 +1,29 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
-import { IdentityContext, MockProvider } from '@wegooli/identity-react';
+import { IdentityContext, MockProvider, IdentityError as actual_IdentityError } from '@wegooli/identity-react';
 import type { IdentityContextValue } from '@wegooli/identity-react';
 import type { OrgAuthPolicy } from '@wegooli/identity-types';
 import { SignIn } from './SignIn';
 
 // 비밀번호 로그인(설계안 46번). usePassword 는 흉내 내지 않고 진짜를 쓴다 —
 // 서버 답(fetch)만 바꿔 끼워, 화면 → 훅 → 요청이 한 줄로 이어지는지 본다.
+// 코드 쪽 훅이 오류를 쥐고 있는 상황을 흉내 낼 때 쓴다.
+const codeHook = vi.hoisted(() => ({ error: null as Error | null }));
+
 vi.mock('@wegooli/identity-react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@wegooli/identity-react')>();
   const idle = { isLoading: false, error: null };
   return {
     ...actual,
     useSignIn: vi.fn(() => ({ signIn: vi.fn(), ...idle })),
-    useEmailOTP: vi.fn(() => ({ send: vi.fn(async () => undefined), verify: vi.fn(), ...idle })),
+    useEmailOTP: vi.fn(() => ({
+      send: vi.fn(async () => undefined),
+      verify: vi.fn(),
+      isLoading: false,
+      get error() {
+        return codeHook.error;
+      },
+    })),
     usePhoneOTP: vi.fn(() => ({ send: vi.fn(async () => undefined), verify: vi.fn(), ...idle })),
     useMagicLink: vi.fn(() => ({ send: vi.fn(), sentTo: null, reset: vi.fn(), ...idle })),
     usePasskey: vi.fn(() => ({ signInWithPasskey: vi.fn(), isAvailable: false, ...idle })),
@@ -209,6 +219,20 @@ describe('비밀번호 로그인 — 화면 상태 정리', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '비밀번호로 로그인' }));
     expect((screen.getByLabelText('비밀번호') as HTMLInputElement).value).toBe('');
+  });
+
+  // 검토 N1: 코드 쪽 오류를 숨긴 뒤 비밀번호가 틀리면, 그 새 오류는 보여야 한다.
+  it('코드 쪽 오류를 숨긴 뒤에 틀린 비밀번호는 다시 알린다', async () => {
+    codeHook.error = new actual_IdentityError('BFF request failed (429)', { code: 'rate_limited', status: 429, retryAfter: 30 });
+    replies['/api/auth/password/sign-in'] = { status: 401, body: { error: 'invalid_credentials' } };
+    try {
+      render(<MockProvider><SignIn authPolicy={WITH_PASSWORD} /></MockProvider>);
+      expect(screen.getByRole('alert')).toBeDefined();
+      await signInWithPassword('a@example.com', 'wrong-password');
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('비밀번호가 맞지 않습니다'));
+    } finally {
+      codeHook.error = null;
+    }
   });
 
   it('「비밀번호를 잊으셨나요?」로 넘어가면 앞의 오류를 숨긴다', async () => {

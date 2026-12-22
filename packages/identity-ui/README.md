@@ -59,6 +59,8 @@ Turn on 「비밀번호」 in the app's sign-in settings and the screens pick it
 
 **`passwordRequiredAtSignup` is a screen rule, not a server rule.** The account is created when the code is verified; the password is set by a second request. Someone who reloads or closes the tab on the password step ends up with an account and no password. They can still sign in with a code, so it is not a security hole, but do not assume every account has a password — check `useProfile().profile.hasPassword` if you need one.
 
+> **QR 코드와 CSP:** 인증 앱 등록 화면(`MFAEnroll`)은 QR 을 브라우저 안에서 `data:` 그림으로 만든다. 사이트의 CSP `img-src` 에 `data:` 가 없으면 그림 대신 「인증 앱에서 열기」 링크와 직접 입력용 키가 보인다.
+
 ## Styles
 
 Import the stylesheet once, anywhere in your app:
