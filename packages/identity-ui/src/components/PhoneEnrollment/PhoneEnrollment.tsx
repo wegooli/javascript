@@ -135,13 +135,24 @@ export function PhoneEnrollment({
   );
   const invalidLink = L.errors.byCode.enrollment_invalid ?? L.errors.fallback;
 
-  const [token] = useState(() => resolveToken(tokenProp));
+  // 토큰은 화면이 붙은 **뒤에** 읽는다. 처음 그림에서 주소를 읽으면, 서버에서
+  // 먼저 그리는 앱(Next.js 등)은 서버 쪽에 주소(#…)가 없어 서버와 브라우저의
+  // 첫 그림이 달라지고(hydration 불일치) 화면이 오류로 떨어진다 — 개발계에서
+  // 실제로 눌러 보다 찾았다. 그래서 첫 그림은 언제나 「확인 중」이다.
+  const [token, setToken] = useState('');
   const { inspect, send, verify, isLoading, error } = usePhoneEnrollment(token);
 
-  const [step, setStep] = useState<Step>(() => {
-    if (token) return 'checking';
-    return storage()?.getItem(DONE_MARKER_KEY) ? 'resumed' : 'invalid';
-  });
+  const [step, setStep] = useState<Step>('checking');
+  useEffect(() => {
+    const t = resolveToken(tokenProp);
+    if (t) {
+      setToken(t);
+      return;
+    }
+    setStep(storage()?.getItem(DONE_MARKER_KEY) ? 'resumed' : 'invalid');
+    // 처음 한 번만. 이후 prop 이 바뀌어도 진행 중인 흐름을 바꾸지 않는다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [maskedEmail, setMaskedEmail] = useState<string | null>(null);
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
