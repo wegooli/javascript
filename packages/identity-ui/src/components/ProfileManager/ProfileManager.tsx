@@ -1,12 +1,33 @@
 import React, { useEffect, useState } from 'react';
 import { useProfile } from '@wegooli/identity-react';
+import type { AuthLocale } from '@wegooli/identity-types';
 import { Button } from '../../primitives/Button';
 import { Input } from '../../primitives/Input';
+import { describeError, errorCode, useAuthLabels } from '../../i18n';
+import type { AuthLabels, PartialAuthLabels } from '../../i18n/types';
+
+export type ProfileSection = 'displayName' | 'email' | 'phone' | 'username';
 
 export interface ProfileManagerProps {
   /** Tailwind className for the outer container. */
   className?: string;
+  /**
+   * 보여 줄 칸과 차례. 기본은 넷 다. 「내 정보」에서 휴대폰 번호 등록만
+   * 받고 싶은 앱은 `['phone']` 을 넘긴다.
+   */
+  sections?: ProfileSection[];
+  locale?: AuthLocale;
+  labels?: PartialAuthLabels;
+  /**
+   * 번호 등록 · 변경은 로그인한 지 10분 안에만 된다(서버 규칙). 그보다 오래된
+   * 화면에서 시도하면 `reauth_required` 가 온다. 이 함수를 주면 오류 옆에
+   * 「다시 로그인」 버튼이 생긴다. 보통 로그아웃 뒤 로그인 화면으로 보낸다.
+   */
+  onReauthRequired?: () => void;
 }
+
+const ALL_SECTIONS: ProfileSection[] = ['displayName', 'email', 'phone', 'username'];
+const RESEND_SECONDS = 60;
 
 /**
  * End-user profile management. Drop into a tenant app's "Account settings"
@@ -14,7 +35,14 @@ export interface ProfileManagerProps {
  * name. Verification codes go through the same OTP path as sign-in (email →
  * SMTP, phone → SMSSender).
  */
-export function ProfileManager({ className }: ProfileManagerProps): React.ReactElement {
+export function ProfileManager({
+  className,
+  sections = ALL_SECTIONS,
+  locale,
+  labels,
+  onReauthRequired,
+}: ProfileManagerProps): React.ReactElement {
+  const L = useAuthLabels(locale, labels);
   const {
     profile,
     isLoading,
@@ -38,7 +66,7 @@ export function ProfileManager({ className }: ProfileManagerProps): React.ReactE
     return (
       <div className={className}>
         {error ? (
-          <p className="text-sm text-red-600">{error.message}</p>
+          <p className="text-sm text-red-600">{describeError(error, L)}</p>
         ) : (
           <p className="text-sm text-neutral-500">Loading…</p>
         )}
@@ -49,35 +77,68 @@ export function ProfileManager({ className }: ProfileManagerProps): React.ReactE
   return (
     <div className={`space-y-6 ${className ?? ''}`}>
       {error && (
-        <div className="p-3 bg-red-50 text-red-700 rounded-md text-sm border border-red-100">
-          {error.message}
+        <div
+          role="alert"
+          data-error-code={errorCode(error)}
+          className="p-3 bg-red-50 text-red-700 rounded-md text-sm border border-red-100 flex items-center gap-3"
+        >
+          <span className="flex-1">{describeError(error, L)}</span>
+          {errorCode(error) === 'reauth_required' && onReauthRequired && (
+            <button type="button" onClick={onReauthRequired} className="text-sm font-medium underline">
+              {L.common.reauthAction}
+            </button>
+          )}
         </div>
       )}
 
-      <DisplayNameSection currentValue={profile.displayName} onSave={setDisplayName} loading={isLoading} />
-
-      <EmailSection
-        currentValue={profile.email}
-        onStart={startEmailChange}
-        onConfirm={confirmEmailChange}
-        onRemove={() => removeIdentifier('email')}
-        loading={isLoading}
-      />
-
-      <PhoneSection
-        currentValue={profile.phoneNumber}
-        onStart={startPhoneChange}
-        onConfirm={confirmPhoneChange}
-        onRemove={() => removeIdentifier('phone')}
-        loading={isLoading}
-      />
-
-      <UsernameSection
-        currentValue={profile.username}
-        onSave={setUsername}
-        onRemove={() => removeIdentifier('username')}
-        loading={isLoading}
-      />
+      {sections.map((section) => {
+        switch (section) {
+          case 'displayName':
+            return (
+              <DisplayNameSection
+                key={section}
+                currentValue={profile.displayName}
+                onSave={setDisplayName}
+                loading={isLoading}
+              />
+            );
+          case 'email':
+            return (
+              <EmailSection
+                key={section}
+                currentValue={profile.email}
+                onStart={startEmailChange}
+                onConfirm={confirmEmailChange}
+                onRemove={() => removeIdentifier('email')}
+                loading={isLoading}
+              />
+            );
+          case 'phone':
+            return (
+              <PhoneSection
+                key={section}
+                labels={L}
+                currentValue={profile.phoneNumber}
+                onStart={startPhoneChange}
+                onConfirm={confirmPhoneChange}
+                onRemove={() => removeIdentifier('phone')}
+                loading={isLoading}
+              />
+            );
+          case 'username':
+            return (
+              <UsernameSection
+                key={section}
+                currentValue={profile.username}
+                onSave={setUsername}
+                onRemove={() => removeIdentifier('username')}
+                loading={isLoading}
+              />
+            );
+          default:
+            return null;
+        }
+      })}
     </div>
   );
 }
@@ -140,12 +201,14 @@ function EmailSection({
 }
 
 function PhoneSection({
+  labels,
   currentValue,
   onStart,
   onConfirm,
   onRemove,
   loading,
 }: {
+  labels: AuthLabels;
   currentValue: string;
   onStart: (v: string) => Promise<void>;
   onConfirm: (v: string, code: string) => Promise<void>;
@@ -154,15 +217,16 @@ function PhoneSection({
 }): React.ReactElement {
   return (
     <ChangeWithVerificationSection
-      title="Phone"
-      description="새 전화번호로 SMS 인증 코드를 발송합니다."
-      placeholder="+82 10 1234 5678"
+      title="휴대폰 번호"
+      description="문자로 받은 코드로 번호를 확인합니다. 확인을 마치면 다른 기기의 로그인은 끊깁니다."
+      placeholder={labels.common.phonePlaceholder}
       type="tel"
       currentValue={currentValue}
       onStart={onStart}
       onConfirm={onConfirm}
       onRemove={onRemove}
       loading={loading}
+      resend={{ seconds: RESEND_SECONDS, label: labels.common.resendCode, waiting: labels.common.resendIn }}
     />
   );
 }
@@ -177,6 +241,7 @@ function ChangeWithVerificationSection({
   onConfirm,
   onRemove,
   loading,
+  resend,
 }: {
   title: string;
   description: string;
@@ -187,14 +252,37 @@ function ChangeWithVerificationSection({
   onConfirm: (v: string, code: string) => Promise<void>;
   onRemove: () => Promise<void>;
   loading: boolean;
+  /** 코드 다시 받기. 주면 확인 단계에 버튼이 생기고 seconds 동안 잠긴다. */
+  resend?: { seconds: number; label: string; waiting: (seconds: number) => string };
 }): React.ReactElement {
   const [step, setStep] = useState<'idle' | 'verify'>('idle');
   const [pendingValue, setPendingValue] = useState('');
   const [code, setCode] = useState('');
+  const [readyAt, setReadyAt] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (step !== 'verify' || !resend) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [step, resend]);
+  const wait = Math.max(0, Math.ceil((readyAt - now) / 1000));
+
+  const send = async () => {
+    try {
+      await onStart(pendingValue);
+      if (resend) setReadyAt(Date.now() + resend.seconds * 1000);
+    } catch (err) {
+      const retry = (err as { retryAfter?: number }).retryAfter;
+      if (typeof retry === 'number') setReadyAt(Date.now() + retry * 1000);
+      throw err;
+    } finally {
+      setNow(Date.now());
+    }
+  };
 
   const start = async () => {
     if (!pendingValue) return;
-    await onStart(pendingValue);
+    await send();
     setStep('verify');
   };
   const confirm = async () => {
@@ -255,6 +343,16 @@ function ChangeWithVerificationSection({
               Verify
             </Button>
           </div>
+          {resend && (
+            <button
+              type="button"
+              onClick={() => void send().catch(() => undefined)}
+              disabled={wait > 0 || loading}
+              className="block text-xs text-neutral-600 hover:text-neutral-900 disabled:text-neutral-400"
+            >
+              {wait > 0 ? resend.waiting(wait) : resend.label}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {

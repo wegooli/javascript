@@ -136,7 +136,7 @@ describe('오류를 사람 말로 바꾸기', () => {
     hookState.error = new IdentityError(RAW, { code: 'invalid_phone', status: 400 });
     renderSignIn(<SignIn authPolicy={POLICY} />);
     await waitFor(() => {
-      expect(screen.getByRole('alert').textContent).toContain('휴대폰 번호 형식이');
+      expect(screen.getByRole('alert').textContent).toContain('010-1234-5678 처럼');
     });
     expect(screen.queryByText(RAW)).toBeNull();
     expect(document.body.textContent).not.toContain('BFF request failed');
