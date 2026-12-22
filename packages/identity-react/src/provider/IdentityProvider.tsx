@@ -66,8 +66,13 @@ function IdentityProviderInner({
   const [mfaPendingKind, setMfaPendingKind] = useState<'challenge' | 'enroll' | null>(null);
   const [passwordChangePending, setPasswordChangePending] = useState(false);
 
+  // 주소는 그리는 동안 바로 맞춘다. 자식의 useEffect 는 이 제공자의 useEffect 보다
+  // **먼저** 돈다 — 화면을 처음 열자마자 BFF 를 부르는 자식(ProfileManager,
+  // PhoneEnrollment 등)이 빈 주소로 불러 앱 자기 주소로 요청이 가던 것(404).
+  // 같은 값을 다시 넣는 것뿐이라 여러 번 그려도 안전하다.
+  configureBffClient(bffBaseUrl, publishableKey, signInUrl);
+
   useEffect(() => {
-    configureBffClient(bffBaseUrl, publishableKey, signInUrl);
 
     // Single fetch + state writer. Reused on mount, on tab focus, and on the
     // background interval so a force-logout from the dashboard takes effect
