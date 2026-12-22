@@ -221,6 +221,25 @@ export interface EmailOTPVerifyResponse {
 }
 
 // ---------------------------------------------------------------------------
+// 번호 등록 링크 (설계안 45번 2단계)
+
+/** POST /api/auth/phone-enrollment/inspect 의 답. 링크가 살아 있을 때만 온다(아니면 404). */
+export interface PhoneEnrollmentInspectResponse {
+  valid: true;
+  expiresAt: string;
+  /** 링크가 가리키는 계정의 이메일을 가린 것(`a***@example.com`). 이메일이 없는 계정이면 없다. */
+  maskedEmail?: string;
+}
+
+/** POST /api/auth/phone-enrollment/verify 의 답. 문자 코드 확인과 같은 모양이다. */
+export interface PhoneEnrollmentVerifyResponse {
+  status: 'ok';
+  redirectUrl: string;
+  mfaState: 'complete' | 'challenge' | 'enroll';
+  access_token?: string;
+}
+
+// ---------------------------------------------------------------------------
 // 비밀번호 로그인 (설계안 46번)
 
 export interface PasswordSignInRequest {

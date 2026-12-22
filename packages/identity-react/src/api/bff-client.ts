@@ -102,7 +102,16 @@ function authHeaders(): Record<string, string> {
   return headers;
 }
 
-async function handleResponse<T>(res: Response): Promise<T> {
+/**
+ * 401 이지만 세션이 끊긴 게 아니라 「넣은 값이 틀렸다」는 답. 오류 코드 → 그 답을
+ * 내는 창구. 둘 다 아직 세션이 없는 화면에서 나가는 요청이다.
+ */
+const LOGIN_SCREEN_401: Record<string, string> = {
+  invalid_credentials: '/api/auth/password/sign-in',
+  enrollment_failed: '/api/auth/phone-enrollment/verify',
+};
+
+async function handleResponse<T>(res: Response, path: string): Promise<T> {
   if (res.status === 401) {
     const text = await res.text().catch(() => '');
     // 비밀번호 로그인(POST /api/auth/password/sign-in)이 틀렸다는 답도 401
@@ -111,9 +120,16 @@ async function handleResponse<T>(res: Response): Promise<T> {
     // 로그인 화면에서 나간다. 세션이 끊긴 것이 아니므로
     // 토큰을 지우거나 로그인 화면으로 보내지 않는다 — 보내면 지금 보고 있는
     // 로그인 화면이 새로 고쳐지면서 오류 문장이 사라진다.
-    if (parseErrorBody(text).code === 'invalid_credentials') {
+    //
+    // 번호 등록 링크의 코드 확인(POST /api/auth/phone-enrollment/verify)이
+    // 틀렸다는 `enrollment_failed` 도 같다(identity phone_enrollment.go). 그
+    // 화면을 새로 고치면 사람이 링크 화면에서 쫓겨난다.
+    // 코드만 보지 않고 창구도 맞춰 본다 — 다른 창구가 같은 코드를 내더라도
+    // 세션 만료 처리를 건너뛰지 않게.
+    const code = parseErrorBody(text).code;
+    if (code && LOGIN_SCREEN_401[code] === path) {
       throw new IdentityError(`BFF request failed (401): ${text}`, {
-        code: 'invalid_credentials',
+        code,
         status: 401,
       });
     }
@@ -174,7 +190,7 @@ export const bffClient = {
       credentials: 'include',
       headers: { ...authHeaders() },
     });
-    return handleResponse<T>(res);
+    return handleResponse<T>(res, path);
   },
 
   post: async <T = unknown>(path: string, body: unknown): Promise<T> => {
@@ -184,7 +200,7 @@ export const bffClient = {
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify(body),
     });
-    return handleResponse<T>(res);
+    return handleResponse<T>(res, path);
   },
 
   put: async <T = unknown>(path: string, body: unknown): Promise<T> => {
@@ -194,7 +210,7 @@ export const bffClient = {
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify(body),
     });
-    return handleResponse<T>(res);
+    return handleResponse<T>(res, path);
   },
 
   delete: async <T = unknown>(path: string): Promise<T> => {
@@ -203,6 +219,6 @@ export const bffClient = {
       credentials: 'include',
       headers: { ...authHeaders() },
     });
-    return handleResponse<T>(res);
+    return handleResponse<T>(res, path);
   },
 };

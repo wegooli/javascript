@@ -41,6 +41,11 @@ import { PasswordChange as PasswordChangeBase } from './components/PasswordChang
 export const PasswordChange = withIdentityScope(PasswordChangeBase, 'PasswordChange');
 export type { PasswordChangeProps } from './components/PasswordChange/PasswordChange';
 
+// 번호 등록 링크 — 관리자가 준 `#enrollment_token=…` 주소의 화면.
+import { PhoneEnrollment as PhoneEnrollmentBase } from './components/PhoneEnrollment/PhoneEnrollment';
+export const PhoneEnrollment = withIdentityScope(PhoneEnrollmentBase, 'PhoneEnrollment');
+export type { PhoneEnrollmentProps } from './components/PhoneEnrollment/PhoneEnrollment';
+
 import { PasskeyManager as PasskeyManagerBase } from './components/PasskeyManager/PasskeyManager';
 export const PasskeyManager = withIdentityScope(PasskeyManagerBase, 'PasskeyManager');
 export type { PasskeyManagerProps } from './components/PasskeyManager/PasskeyManager';
@@ -105,6 +110,7 @@ export type {
   SignUpLabels,
   MFALabels,
   PasswordLabels,
+  PhoneEnrollmentLabels,
   AuthErrorLabels,
 } from './i18n';
 
