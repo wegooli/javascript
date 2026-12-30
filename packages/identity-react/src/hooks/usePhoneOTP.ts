@@ -4,7 +4,8 @@ import { toIdentityError } from '../api/errors';
 
 export interface UsePhoneOTPReturn {
   send: (phone: string) => Promise<void>;
-  verify: (phone: string, code: string) => Promise<void>;
+  /** opts.redirect=false: do not follow the server's redirectUrl (the caller navigates itself). */
+  verify: (phone: string, code: string, opts?: { redirect?: boolean }) => Promise<void>;
   isLoading: boolean;
   error: Error | null;
 }
@@ -39,7 +40,7 @@ export function usePhoneOTP(opts?: { intent?: 'sign-in' | 'sign-up' }): UsePhone
     }
   }, [intent]);
 
-  const verify = useCallback(async (phone: string, code: string): Promise<void> => {
+  const verify = useCallback(async (phone: string, code: string, opts?: { redirect?: boolean }): Promise<void> => {
     setIsLoading(true);
     setError(null);
     try {
@@ -51,7 +52,7 @@ export function usePhoneOTP(opts?: { intent?: 'sign-in' | 'sign-up' }): UsePhone
       if (res.access_token) {
         writeAccessToken(res.access_token);
       }
-      if (typeof window !== 'undefined' && res.redirectUrl) {
+      if (opts?.redirect !== false && typeof window !== 'undefined' && res.redirectUrl) {
         window.location.href = res.redirectUrl;
       }
     } catch (err) {
