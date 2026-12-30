@@ -1,5 +1,13 @@
 # @wegooli/docs-storybook
 
+## 0.0.23
+
+### Patch Changes
+
+- Updated dependencies [15119e1]
+  - @wegooli/identity-ui@2.9.4
+  - @wegooli/identity-react@2.9.4
+
 ## 0.0.22
 
 ### Patch Changes
