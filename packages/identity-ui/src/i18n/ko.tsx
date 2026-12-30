@@ -53,6 +53,9 @@ export const ko: AuthLabels = {
     magicLinkSent: (target) => <>{target} 주소로 로그인 링크를 보냈습니다. 메일함을 확인해 주세요.</>,
     magicLinkNote: '링크는 15분이 지나면 쓸 수 없고, 한 번만 쓸 수 있습니다.',
     magicLinkUseAnother: '다른 주소로 다시 보내기',
+    magicLinkEnterCode: '다른 기기에서 메일을 보고 있다면 — 메일 속 코드 입력',
+    linkOpenedElsewhere:
+      '로그인 링크는 요청한 브라우저에서만 열립니다. 로그인을 요청한 화면에 메일 속 코드를 입력하거나, 여기서 다시 로그인하세요.',
   },
 
   signUp: {

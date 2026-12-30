@@ -17,6 +17,8 @@ import {
   stashPendingMethod,
   oauthMethod,
   setKeepSignedIn,
+  takeLinkOpenedElsewhere,
+  LINK_OPENED_ELSEWHERE_EVENT,
 } from '@wegooli/identity-react';
 import { Button } from '../../primitives/Button';
 import { Input } from '../../primitives/Input';
@@ -159,6 +161,18 @@ export function SignIn({
     setLastMethod(last);
     // 지난번에 비밀번호로 들어왔으면 비밀번호 칸을 먼저 연다.
     if (last === 'password') setCredMode('password');
+  }, []);
+
+  // A sign-in link landed here, but it opens only in the browser that asked
+  // for it. The provider may leave this note after we mount, hence the event.
+  const [linkElsewhere, setLinkElsewhere] = useState(false);
+  useEffect(() => {
+    const check = () => {
+      if (takeLinkOpenedElsewhere()) setLinkElsewhere(true);
+    };
+    check();
+    window.addEventListener(LINK_OPENED_ELSEWHERE_EVENT, check);
+    return () => window.removeEventListener(LINK_OPENED_ELSEWHERE_EVENT, check);
   }, []);
 
   // 「로그인 상태 유지」. 고른 값은 SDK 가 이 탭에 적어 두고, 어떤 방법으로
@@ -469,6 +483,11 @@ export function SignIn({
   const inner = (
     <div className="space-y-4" style={{ fontFamily: appearance?.variables?.fontFamily }}>
       <ErrorBanner error={error} labels={L} />
+      {linkElsewhere && (
+        <p role="status" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {L.signIn.linkOpenedElsewhere}
+        </p>
+      )}
 
       {authPolicy.allowPasskey && passkeyAvailable && (
         <Marked on={lastMethod === 'passkey'}>
@@ -521,6 +540,19 @@ export function SignIn({
                 )}
               </div>
               <p className="text-xs text-neutral-500">{L.signIn.magicLinkNote}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  // The same mail carries a sign-in code; the code form is the
+                  // ordinary email-code one.
+                  resetMagicLink();
+                  setOtp('');
+                  setStep('otp');
+                }}
+                className="w-full text-sm text-neutral-600 hover:text-neutral-900"
+              >
+                {L.signIn.magicLinkEnterCode}
+              </button>
               <button
                 type="button"
                 onClick={() => {

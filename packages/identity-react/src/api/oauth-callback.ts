@@ -18,6 +18,26 @@ import { promotePendingMethod } from './last-method';
  * surface the issue on the next attempt. We never want a stray sessionStorage
  * verifier to throw past the consumer's app boundary.
  */
+const ELSEWHERE_KEY = 'wg_link_opened_elsewhere';
+/** Fired on window when the note is left, for a SignIn already on screen. */
+export const LINK_OPENED_ELSEWHERE_EVENT = 'wg:link-opened-elsewhere';
+
+function markLinkOpenedElsewhere(): void {
+  window.sessionStorage.setItem(ELSEWHERE_KEY, '1');
+  window.dispatchEvent(new Event(LINK_OPENED_ELSEWHERE_EVENT));
+}
+
+/**
+ * Whether a sign-in link just landed in a browser that holds no verifier for
+ * it, clearing the note. SignIn shows a hint to type the mailed code instead.
+ */
+export function takeLinkOpenedElsewhere(): boolean {
+  if (typeof window === 'undefined') return false;
+  const was = window.sessionStorage.getItem(ELSEWHERE_KEY) === '1';
+  window.sessionStorage.removeItem(ELSEWHERE_KEY);
+  return was;
+}
+
 export async function handleOAuthCallback(): Promise<boolean> {
   if (typeof window === 'undefined') return false;
 
@@ -39,8 +59,9 @@ export async function handleOAuthCallback(): Promise<boolean> {
   window.history.replaceState({}, '', cleaned);
 
   if (!verifier) {
-    // No verifier means the SDK can't prove ownership of this code. Could
-    // happen if the OAuth start ran in a different tab/origin. Clear and bail.
+    // No verifier means the SDK can't prove ownership of this code — most
+    // often a magic link read on another device. Leave a note for SignIn.
+    markLinkOpenedElsewhere();
     return false;
   }
 

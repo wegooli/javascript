@@ -72,6 +72,10 @@ export interface SignInLabels {
   magicLinkSent: (target: React.ReactNode) => React.ReactNode;
   magicLinkNote: string;
   magicLinkUseAnother: string;
+  /** Switches the sent panel to the code form, for a mail read on another device. */
+  magicLinkEnterCode: string;
+  /** Shown when a sign-in link came back to a browser that did not ask for it. */
+  linkOpenedElsewhere: string;
 }
 
 export interface SignUpLabels {

@@ -60,3 +60,15 @@ describe('handleOAuthCallback', () => {
     expect(readCrossTabVerifier()).not.toBeNull();
   });
 });
+
+describe('handleOAuthCallback — no verifier', () => {
+  it('leaves a one-time note that the link was opened elsewhere', async () => {
+    const { takeLinkOpenedElsewhere } = await import('./oauth-callback');
+    land('from-mail');
+
+    expect(await handleOAuthCallback()).toBe(false);
+    expect(sent).toHaveLength(0);
+    expect(takeLinkOpenedElsewhere()).toBe(true);
+    expect(takeLinkOpenedElsewhere()).toBe(false);
+  });
+});
