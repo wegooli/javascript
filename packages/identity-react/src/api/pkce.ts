@@ -48,30 +48,37 @@ export async function computeChallengeFromVerifier(verifier: string): Promise<st
 }
 
 /**
- * Generate a fresh PKCE verifier and stash it in sessionStorage under
- * VERIFIER_STORAGE_KEY. Returns the matching S256 challenge — the caller
- * appends this to the OAuth start URL as `code_challenge=…`.
+ * Generate a fresh PKCE verifier and stash it under VERIFIER_STORAGE_KEY.
+ * Returns the matching S256 challenge — the caller sends it as
+ * `code_challenge=…`.
  *
- * The verifier never leaves the browser. sessionStorage scope is
- * per-tab/origin, which fits the OAuth round-trip (same tab, same origin).
+ * The verifier never leaves the browser. By default it lives in
+ * sessionStorage (per tab), which fits the OAuth round-trip in the same tab.
+ * `acrossTabs` puts it in localStorage instead, for a magic link: the mail
+ * client opens it in a new tab of the same browser. Another browser or device
+ * has no verifier and cannot redeem the link — that is the point.
  */
-export async function generatePKCEChallenge(): Promise<string> {
+export async function generatePKCEChallenge(opts?: { acrossTabs?: boolean }): Promise<string> {
   ensureBrowser();
   const verifierBytes = new Uint8Array(32);
   window.crypto.getRandomValues(verifierBytes);
   const verifier = base64UrlEncode(verifierBytes);
-  window.sessionStorage.setItem(VERIFIER_STORAGE_KEY, verifier);
+  (opts?.acrossTabs ? window.localStorage : window.sessionStorage).setItem(VERIFIER_STORAGE_KEY, verifier);
   return computeChallengeFromVerifier(verifier);
 }
 
 /** Read the verifier stashed by generatePKCEChallenge(), or null if absent. */
 export function readPKCEVerifier(): string | null {
   if (typeof window === 'undefined') return null;
-  return window.sessionStorage.getItem(VERIFIER_STORAGE_KEY);
+  return (
+    window.sessionStorage.getItem(VERIFIER_STORAGE_KEY) ??
+    window.localStorage.getItem(VERIFIER_STORAGE_KEY)
+  );
 }
 
 /** Clear the verifier — call after a successful token exchange. */
 export function clearPKCEVerifier(): void {
   if (typeof window === 'undefined') return;
   window.sessionStorage.removeItem(VERIFIER_STORAGE_KEY);
+  window.localStorage.removeItem(VERIFIER_STORAGE_KEY);
 }

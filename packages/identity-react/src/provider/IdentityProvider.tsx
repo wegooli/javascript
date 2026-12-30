@@ -7,7 +7,7 @@ import { IdentityContext, IdentityContextValue } from '../context/IdentityContex
 import { bffClient, clearAccessToken, configureBffClient, readAccessToken, readSignInUrl } from '../api/bff-client';
 import { isSessionEnded, INITIAL_ME_RETRY_DELAYS_MS } from '../api/me-failure';
 import { handleOAuthCallback } from '../api/oauth-callback';
-import { consumeAccessTokenFragment } from '../api/fragment-token';
+import { discardAccessTokenFragment } from '../api/fragment-token';
 
 export interface AppearanceConfig {
   primaryColor?: string;
@@ -135,11 +135,10 @@ function IdentityProviderInner({
         });
     };
 
-    // Redirect-delivered session — magic links and non-PKCE social sign-in
-    // arrive as `#access_token=…` on the consumer's own origin, where the BFF's
-    // cookie cannot follow. Synchronous, so the token is stored before the
-    // /api/auth/me below goes out.
-    consumeAccessTokenFragment();
+    // A session in `#access_token=…` is not tied to this browser — anyone can
+    // craft such a link — so it is scrubbed, never stored. Redirect sign-ins
+    // come back as a PKCE `?code=` below instead.
+    discardAccessTokenFragment();
 
     // PKCE callback redemption — when a `?code=` is present on the URL,
     // exchange it for a bearer token before the first /api/auth/me fetch

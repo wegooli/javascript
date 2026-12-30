@@ -76,4 +76,14 @@ describe('PKCE — RFC 7636 conformance', () => {
     clearPKCEVerifier();
     expect(readPKCEVerifier()).toBeNull();
   });
+
+  it('acrossTabs keeps the verifier where a new tab can read it', async () => {
+    // A magic link opens in a new tab: sessionStorage would be empty there.
+    await generatePKCEChallenge({ acrossTabs: true });
+    expect(window.sessionStorage.getItem('wg_pkce_verifier')).toBeNull();
+    expect(window.localStorage.getItem('wg_pkce_verifier')).not.toBeNull();
+    expect(readPKCEVerifier()).toBe(window.localStorage.getItem('wg_pkce_verifier'));
+    clearPKCEVerifier();
+    expect(readPKCEVerifier()).toBeNull();
+  });
 });
