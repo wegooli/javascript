@@ -1,6 +1,6 @@
 import type { TokenExchangeRequest, TokenExchangeResponse } from '@wegooli/identity-types';
 import { bffClient, writeAccessToken } from './bff-client';
-import { clearPKCEVerifier, readPKCEVerifier } from './pkce';
+import { clearCrossTabVerifier, clearTabVerifier, readCrossTabVerifier, readTabVerifier } from './pkce';
 import { promotePendingMethod } from './last-method';
 
 /**
@@ -18,6 +18,26 @@ import { promotePendingMethod } from './last-method';
  * surface the issue on the next attempt. We never want a stray sessionStorage
  * verifier to throw past the consumer's app boundary.
  */
+const ELSEWHERE_KEY = 'wg_link_opened_elsewhere';
+/** Fired on window when the note is left, for a SignIn already on screen. */
+export const LINK_OPENED_ELSEWHERE_EVENT = 'wg:link-opened-elsewhere';
+
+function markLinkOpenedElsewhere(): void {
+  window.sessionStorage.setItem(ELSEWHERE_KEY, '1');
+  window.dispatchEvent(new Event(LINK_OPENED_ELSEWHERE_EVENT));
+}
+
+/**
+ * Whether a sign-in link just landed in a browser that holds no verifier for
+ * it, clearing the note. SignIn shows a hint to type the mailed code instead.
+ */
+export function takeLinkOpenedElsewhere(): boolean {
+  if (typeof window === 'undefined') return false;
+  const was = window.sessionStorage.getItem(ELSEWHERE_KEY) === '1';
+  window.sessionStorage.removeItem(ELSEWHERE_KEY);
+  return was;
+}
+
 export async function handleOAuthCallback(): Promise<boolean> {
   if (typeof window === 'undefined') return false;
 
@@ -25,7 +45,10 @@ export async function handleOAuthCallback(): Promise<boolean> {
   const code = url.searchParams.get('code');
   if (!code) return false;
 
-  const verifier = readPKCEVerifier();
+  // A round-trip started in this tab wins; otherwise this is a magic link
+  // opened from the mail client.
+  const tabVerifier = readTabVerifier();
+  const verifier = tabVerifier ?? readCrossTabVerifier();
 
   // Strip `?code=` regardless of what happens next so a reload doesn't loop.
   // history.replaceState keeps the rest of the user's path/hash intact.
@@ -36,8 +59,9 @@ export async function handleOAuthCallback(): Promise<boolean> {
   window.history.replaceState({}, '', cleaned);
 
   if (!verifier) {
-    // No verifier means the SDK can't prove ownership of this code. Could
-    // happen if the OAuth start ran in a different tab/origin. Clear and bail.
+    // No verifier means the SDK can't prove ownership of this code — most
+    // often a magic link read on another device. Leave a note for SignIn.
+    markLinkOpenedElsewhere();
     return false;
   }
 
@@ -50,12 +74,15 @@ export async function handleOAuthCallback(): Promise<boolean> {
     // The redirect completed, so the method stashed before leaving the page is
     // now a *completed* sign-in and can be shown as "last used" next time.
     promotePendingMethod();
+    if (!tabVerifier) clearCrossTabVerifier();
     return true;
   } catch {
     // bffClient throws on non-2xx; nothing actionable here. The user appears
     // unauthenticated to /api/auth/me; SignIn renders again.
     return false;
   } finally {
-    clearPKCEVerifier();
+    // The tab's verifier is single-use. The magic-link one survives a failed
+    // exchange, so a planted or stale `?code=` cannot cancel a pending link.
+    clearTabVerifier();
   }
 }

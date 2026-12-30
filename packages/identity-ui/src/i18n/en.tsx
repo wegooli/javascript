@@ -46,6 +46,9 @@ export const en: AuthLabels = {
     magicLinkSent: (target) => <>Check your inbox — we sent a sign-in link to {target}.</>,
     magicLinkNote: 'The link expires in 15 minutes and can be used once.',
     magicLinkUseAnother: 'Use a different email',
+    magicLinkEnterCode: 'Reading the email on another device? Enter the code from it',
+    linkOpenedElsewhere:
+      'Sign-in links open only in the browser that asked for them. Enter the code from the email on the screen where you asked, or sign in again here.',
   },
 
   signUp: {

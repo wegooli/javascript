@@ -75,7 +75,7 @@ export {
   readPKCEVerifier,
   clearPKCEVerifier,
 } from './api/pkce';
-export { handleOAuthCallback } from './api/oauth-callback';
+export { handleOAuthCallback, takeLinkOpenedElsewhere, LINK_OPENED_ELSEWHERE_EVENT } from './api/oauth-callback';
 
 // "Last used" sign-in hint — the SignIn UI marks the remembered method.
 export {

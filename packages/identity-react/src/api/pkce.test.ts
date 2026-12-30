@@ -76,4 +76,29 @@ describe('PKCE — RFC 7636 conformance', () => {
     clearPKCEVerifier();
     expect(readPKCEVerifier()).toBeNull();
   });
+
+  it('acrossTabs keeps the verifier where a new tab can read it', async () => {
+    // A magic link opens in a new tab: sessionStorage would be empty there.
+    await generatePKCEChallenge({ acrossTabs: true });
+    expect(window.sessionStorage.getItem('wg_pkce_verifier')).toBeNull();
+    expect(readPKCEVerifier()).toBe(JSON.parse(window.localStorage.getItem('wg_pkce_verifier_ml')!).v);
+    clearPKCEVerifier();
+    expect(readPKCEVerifier()).toBeNull();
+  });
+
+  it('a second magic-link send keeps the first link redeemable', async () => {
+    const first = await generatePKCEChallenge({ acrossTabs: true });
+    const second = await generatePKCEChallenge({ acrossTabs: true });
+    expect(second).toBe(first);
+  });
+
+  it('an expired magic-link verifier is not reused', async () => {
+    const first = await generatePKCEChallenge({ acrossTabs: true });
+    window.localStorage.setItem(
+      'wg_pkce_verifier_ml',
+      JSON.stringify({ v: 'old', t: Date.now() - 16 * 60_000 }),
+    );
+    expect(readPKCEVerifier()).toBeNull();
+    expect(await generatePKCEChallenge({ acrossTabs: true })).not.toBe(first);
+  });
 });
