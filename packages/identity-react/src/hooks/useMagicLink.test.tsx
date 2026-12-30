@@ -32,7 +32,7 @@ describe('useMagicLink', () => {
     expect(body.code_challenge_method).toBe('S256');
     // The verifier waits where the new tab the mail client opens can read it.
     const verifier = readPKCEVerifier();
-    expect(window.localStorage.getItem('wg_pkce_verifier')).toBe(verifier);
+    expect(JSON.parse(window.localStorage.getItem('wg_pkce_verifier_ml')!).v).toBe(verifier);
     expect(body.code_challenge).toBe(await computeChallengeFromVerifier(verifier!));
   });
 });

@@ -1,6 +1,6 @@
 import type { TokenExchangeRequest, TokenExchangeResponse } from '@wegooli/identity-types';
 import { bffClient, writeAccessToken } from './bff-client';
-import { clearPKCEVerifier, readPKCEVerifier } from './pkce';
+import { clearCrossTabVerifier, clearTabVerifier, readCrossTabVerifier, readTabVerifier } from './pkce';
 import { promotePendingMethod } from './last-method';
 
 /**
@@ -25,7 +25,10 @@ export async function handleOAuthCallback(): Promise<boolean> {
   const code = url.searchParams.get('code');
   if (!code) return false;
 
-  const verifier = readPKCEVerifier();
+  // A round-trip started in this tab wins; otherwise this is a magic link
+  // opened from the mail client.
+  const tabVerifier = readTabVerifier();
+  const verifier = tabVerifier ?? readCrossTabVerifier();
 
   // Strip `?code=` regardless of what happens next so a reload doesn't loop.
   // history.replaceState keeps the rest of the user's path/hash intact.
@@ -50,12 +53,15 @@ export async function handleOAuthCallback(): Promise<boolean> {
     // The redirect completed, so the method stashed before leaving the page is
     // now a *completed* sign-in and can be shown as "last used" next time.
     promotePendingMethod();
+    if (!tabVerifier) clearCrossTabVerifier();
     return true;
   } catch {
     // bffClient throws on non-2xx; nothing actionable here. The user appears
     // unauthenticated to /api/auth/me; SignIn renders again.
     return false;
   } finally {
-    clearPKCEVerifier();
+    // The tab's verifier is single-use. The magic-link one survives a failed
+    // exchange, so a planted or stale `?code=` cannot cancel a pending link.
+    clearTabVerifier();
   }
 }
