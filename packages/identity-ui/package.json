@@ -1,6 +1,6 @@
 {
   "name": "@wegooli/identity-ui",
-  "version": "2.9.3",
+  "version": "2.9.4",
   "description": "Pre-built UI components for platform identity — SignIn, SignUp, UserProfile, OrgSwitcher",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
