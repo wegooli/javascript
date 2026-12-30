@@ -300,14 +300,19 @@ export function SignIn({
 
   async function handleOtpSubmit(e: React.FormEvent): Promise<void> {
     e.preventDefault();
+    // The server answers a code sign-in with redirectUrl "/". When the app gave
+    // its own redirectUrl, that is where it asked to land — as the password path
+    // already does — so the hook must not navigate first.
+    const own = redirectUrl ? { redirect: false } : undefined;
     if (usingPhone) {
-      await verifyPhoneOTP(email, otp);
+      await verifyPhoneOTP(email, otp, own);
       rememberLastMethod('phone_otp');
     } else {
-      await verifyOTP(email, otp);
+      await verifyOTP(email, otp, own);
       rememberLastMethod('email_otp');
     }
     onSuccess?.();
+    if (redirectUrl && typeof window !== 'undefined') window.location.href = redirectUrl;
   }
 
   async function handlePasskey(): Promise<void> {
